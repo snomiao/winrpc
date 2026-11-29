@@ -2,6 +2,10 @@
   "name": "winrpc",
   "version": "0.1.0",
   "description": "Windows desktop automation RPC server — AHK v2 eval, PowerShell execution, screenshot, and cross-process UI lock.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/snomiao/winrpc.git"
+  },
   "bin": {
     "winrpc": "./src/index.ts"
   },

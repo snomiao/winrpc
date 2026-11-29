@@ -4,8 +4,19 @@
 # Windows (x64 and arm64) that `bun i -g` / `npm i -g` gives a working
 # `winrpc` command.
 #
-# It does not publish: there is no publish job, and nothing else calls this
-# workflow.
+# A pull request, and a run started by hand with `publish` off, stop there:
+# nothing is published and nothing is tagged. Only a run started by hand
+# (Actions → rust-npm-release → Run workflow) with a `version` and `publish`
+# on publishes, and only after cargo test, the parity proof and the install
+# test on every platform have passed: the six platform builds as
+# winrpc@<version>-<platform> first, then winrpc@<version> itself. `verify`
+# then installs that from npm on every platform and runs it again.
+#
+# Publishing without a token (npm trusted publishing) needs a one-time setup
+# on npmjs.com: package → Settings → Trusted Publisher → GitHub Actions,
+# snomiao/winrpc, workflow rust-npm-release.yml. npm offers it only for a
+# package that already exists, so the first version is published with a token
+# or by hand.
 #
 # The pipeline lives in https://github.com/snomiao/rustify.
 
@@ -32,9 +43,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to build, without a leading v (default: the version in rs/Cargo.toml)"
+        description: "Version to build, without a leading v. Needed to publish; without it the build takes the version in rs/Cargo.toml."
         required: false
         type: string
+      npm_tag:
+        description: "npm dist-tag (latest, beta, ...)"
+        required: false
+        default: latest
+        type: string
+      publish:
+        description: "Publish to npm. Off = build, prove, pack and install-test only."
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   # What `cargo test` holds: the URL reader and the redaction against what
@@ -55,6 +76,7 @@ jobs:
       manifest: rs/Cargo.toml
       bins: winrpc
       version: ${{ inputs.version }}
+      npm-tag: ${{ inputs.npm_tag || 'latest' }}
       # Only --help is the check: plain `winrpc` is `winrpc serve`, which
       # starts a server and writes a token to ./.env.local, and the client
       # commands contact a winrpc server. (--version is no use either:
@@ -90,6 +112,51 @@ jobs:
       # failed connection, which bun names in words of its own on each
       # system. Port 9 of 127.0.0.1 is taken to be closed: nothing leaves
       # the machine.
+      smoke-extra: |
+        [native] winrpc --help => Start the winrpc server
+        [native] winrpc serve --help => --host
+        [native] winrpc ahk-repl --help => Pipe stdin lines to a target winrpc server
+        [native] winrpc lock --help => UI lock / lease
+        [native] winrpc tray --help => Show a system-tray icon
+        [2] [native] winrpc lock => error: provide <url> / --url or set WINRPC_URL
+        [2] [native] winrpc lock --url notaurl => error: invalid URL: notaurl
+        [2] [native] winrpc lock acquire --url http://127.0.0.1:9 => error: lock acquire needs --owner
+        [2] [native] winrpc ahk-repl => error: provide <url> / --url or set WINRPC_URL
+        [1] [handback] winrpc lock --url http://127.0.0.1:9 => error: cannot reach winrpc at http://127.0.0.1:9 (/lock):
+        [1] [handback] winrpc frobnicate => Unknown argument: frobnicate
+        [handback] winrpc lock show help => winrpc lock [action] [lease]
+
+  # Only in a run started by hand with `publish` on, and only once cargo test
+  # and the whole build (every platform's binary, the parity proof, the pack
+  # and the install test everywhere) have passed. It publishes the packages
+  # the build packed in this run: the platform builds first, winrpc last.
+  publish:
+    needs: [unit, build]
+    if: inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance, no stored token
+    steps:
+      # Without the input the build took the version in rs/Cargo.toml
+      # (0.0.0), and an npm version cannot be published twice.
+      - name: Check that a version was given
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -z "$VERSION" ]; then echo "::error::publishing needs the version input"; exit 1; fi
+          echo "Publishing winrpc $VERSION"
+      - uses: snomiao/rustify/actions/publish@releases/v1
+
+  # The install test again, against npm itself. Keep these lines the same as
+  # the build's.
+  verify:
+    needs: [build, publish]
+    uses: snomiao/rustify/.github/workflows/rust-npm-verify.yml@releases/v1
+    with:
+      smoke: winrpc --help
+      smoke-expect: Start the winrpc server
       smoke-extra: |
         [native] winrpc --help => Start the winrpc server
         [native] winrpc serve --help => --host

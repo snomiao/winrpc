@@ -16,12 +16,15 @@
 import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "fs";
 import { join } from "path";
 import { hostname } from "os";
+import { randomUUID } from "crypto";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const DEFAULT_TTL_MS = 60_000;
 const POLL_INTERVAL_MS = 100;
 
 export interface LockState {
+  /** Unique acquisition identity; older participants may omit it. */
+  ownerToken?: string;
   holder: string;
   pid: number;
   host: string;
@@ -93,6 +96,7 @@ export async function acquireUiLock(
 
   while (true) {
     const state: LockState = {
+      ownerToken: randomUUID(),
       holder,
       pid: process.pid,
       host: hostname(),
@@ -107,7 +111,7 @@ export async function acquireUiLock(
         state,
         isHeld() {
           const cur = readLockState();
-          return !released && cur?.pid === process.pid && cur.acquiredAt === state.acquiredAt && cur.holder === state.holder;
+          return !released && cur?.ownerToken === state.ownerToken;
         },
         renew(extraMs = ttlMs) {
           // Never overwrite a lock another holder took over after ours expired (heartbeats renew well
@@ -125,11 +129,9 @@ export async function acquireUiLock(
           }
         },
         release() {
-          if (released) return;
+          if (!handle.isHeld()) { released = true; return; }
           released = true;
-          const cur = readLockState();
-          if (cur?.pid === process.pid && cur.acquiredAt === state.acquiredAt)
-            try { unlinkSync(path); } catch {}
+          try { unlinkSync(path); } catch {}
         },
       };
       return handle;

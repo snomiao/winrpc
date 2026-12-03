@@ -252,6 +252,31 @@ describe("lease edge cases (codex round 2)", () => {
 });
 
 describe("lease edge cases (codex round 3)", () => {
+  test("a stale handle cannot renew or release a same-owner acquisition in the same millisecond", async () => {
+    const realNow = Date.now;
+    const now = realNow();
+    Date.now = () => now;
+    let replacement: Awaited<ReturnType<typeof acquireUiLock>> | undefined;
+    try {
+      const stale = await acquireUiLock("same-owner");
+      forceUnlockFile();
+      replacement = await acquireUiLock("same-owner");
+      expect(replacement.state.acquiredAt).toBe(stale.state.acquiredAt);
+      expect(stale.isHeld()).toBe(false);
+      expect(stale.renew(120_000)).toBe(false);
+      stale.release();
+      expect(readLockState()?.ownerToken).toBe(replacement.state.ownerToken);
+      expect(replacement.isHeld()).toBe(true);
+      expect(replacement.renew()).toBe(true);
+      replacement.release();
+      expect(readLockState()).toBeNull();
+    } finally {
+      Date.now = realNow;
+      replacement?.release();
+      forceUnlockFile();
+    }
+  });
+
   test("a lost lock ends the lease: renew answers 410, the next request is not a holder", async () => {
     const a = (await acquireLease({ owner: "flow-a", ttlMs: 60_000 })) as any;
     forceUnlockFile(); // another process "took over" the file

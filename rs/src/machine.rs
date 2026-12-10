@@ -9,7 +9,11 @@
 //!   the libraries inside it (BUN_*, NODE_*, MIMALLOC_*, ICU_*), and the
 //!   dynamic loader that starts bun reads LD_* (DYLD_* on macOS): any of
 //!   them, except BUN_INSTALL, which bun's installer puts in every profile,
-//!   hands back; so do yargs's own (YARGS_*);
+//!   and NODE_PATH, hands back; so do yargs's own (YARGS_*). NODE_PATH only
+//!   adds places to look for a module the package's own node_modules lacks,
+//!   which the JavaScript never does; pnpm's script of every command sets
+//!   it, so behind pnpm nothing would be answered here, and on a machine
+//!   without bun the first run would end at "needs bun";
 //! - bun keeps the environment as text: a variable whose name or value is
 //!   not UTF-8 hands back;
 //! - bun reads `bunfig.toml` in the current directory, `~/.bunfig.toml` and
@@ -150,7 +154,7 @@ impl Machine {
 /// loader that starts bun, or yargs read for themselves.
 fn for_the_runtime(name: &OsStr) -> bool {
     let name = name.to_string_lossy().to_ascii_uppercase();
-    name != "BUN_INSTALL" && ["BUN_", "NODE_", "MIMALLOC_", "ICU_", "LD_", "DYLD_", "YARGS_"].iter().any(|start| name.starts_with(start))
+    name != "BUN_INSTALL" && name != "NODE_PATH" && ["BUN_", "NODE_", "MIMALLOC_", "ICU_", "LD_", "DYLD_", "YARGS_"].iter().any(|start| name.starts_with(start))
 }
 
 fn absent(path: &Path) -> Result<(), HandBack> {
@@ -308,7 +312,7 @@ mod tests {
         for name in ["BUN_OPTIONS", "bun_config_verbose_fetch", "NODE_OPTIONS", "NODE_ENV", "MIMALLOC_VERBOSE", "ICU_DATA", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "YARGS_DISABLE_WRAP"] {
             assert!(for_the_runtime(OsStr::new(name)), "{name}");
         }
-        for name in ["BUN_INSTALL", "WINRPC_URL", "HOME", "NODEJS", "LANG"] {
+        for name in ["BUN_INSTALL", "NODE_PATH", "node_path", "WINRPC_URL", "HOME", "NODEJS", "LANG"] {
             assert!(!for_the_runtime(OsStr::new(name)), "{name}");
         }
     }

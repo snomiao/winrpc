@@ -164,6 +164,86 @@ fn a_command_starts_the_check_in_the_background() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// npm's global layout: <prefix>/lib/node_modules/winrpc with its JavaScript
+/// (src/, and this checkout's node_modules), its command in <prefix>/bin,
+/// and an npm first on PATH that only writes down its arguments, so that an
+/// install shows instead of happening.
+#[cfg(unix)]
+struct NpmInstall {
+    dir: PathBuf,
+    root: PathBuf,
+    log: PathBuf,
+    path: std::ffi::OsString,
+}
+
+#[cfg(unix)]
+fn npm_install(name: &str) -> NpmInstall {
+    use std::os::unix::fs::{symlink, PermissionsExt};
+    fn copy_dir(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).expect("a directory of the package");
+        for entry in std::fs::read_dir(from).expect("a directory of the checkout").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                copy_dir(&path, &to.join(entry.file_name()));
+            } else {
+                std::fs::copy(&path, to.join(entry.file_name())).expect("a file of the package");
+            }
+        }
+    }
+    let dir = temp_dir(name);
+    let root = dir.join("lib").join("node_modules").join("winrpc");
+    copy_dir(&checkout().join("src"), &root.join("src"));
+    for file in ["package.json", "updates.mjs"] {
+        std::fs::copy(checkout().join(file), root.join(file)).expect("a file of the package");
+    }
+    symlink(checkout().join("node_modules"), root.join("node_modules")).expect("node_modules");
+    std::fs::create_dir_all(dir.join("bin")).expect("the bin directory");
+    symlink(root.join("src").join("index.ts"), dir.join("bin").join("winrpc")).expect("the command");
+    let fakes = dir.join("fakes");
+    std::fs::create_dir_all(&fakes).expect("a directory for the stand-in");
+    let log = dir.join("npm-was-asked");
+    let npm = fakes.join("npm");
+    std::fs::write(&npm, format!("#!/bin/sh\necho \"$@\" >> '{}'\n", log.display())).expect("the stand-in npm");
+    std::fs::set_permissions(&npm, std::fs::Permissions::from_mode(0o755)).expect("an executable stand-in");
+    let rest = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::env::join_paths(std::iter::once(fakes).chain(std::env::split_paths(&rest))).expect("PATH");
+    NpmInstall { dir, root, log, path }
+}
+
+/// `upgrade --help` is yargs's help (the binary hands it back): it needs bun
+/// and the checkout's dependencies, which the cargo test job does not install.
+#[cfg(unix)]
+#[test]
+fn upgrade_help_prints_the_usage_and_installs_nothing() {
+    let bun = std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("bun").is_file()));
+    if !bun || !checkout().join("node_modules").join("yargs").is_dir() {
+        eprintln!("skipped: needs bun on PATH and `bun install` in the checkout");
+        return;
+    }
+    let npm = npm_install("help");
+    let out = winrpc(&["upgrade", "--help"], &npm.root, &npm.dir.join("cache"), &registry()).env("PATH", &npm.path).output().expect("the binary runs");
+    assert!(text(&out.stdout).contains("winrpc upgrade"), "stdout: {} stderr: {}", text(&out.stdout), text(&out.stderr));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", text(&out.stderr));
+    assert!(!npm.log.exists(), "npm was asked: {}", std::fs::read_to_string(&npm.log).unwrap_or_default());
+    let _ = std::fs::remove_dir_all(&npm.dir);
+}
+
+/// What the test above would see if `--help` installed.
+#[cfg(unix)]
+#[test]
+fn upgrade_installs_with_the_package_manager_that_installed_it() {
+    if !runtime_on_path() {
+        eprintln!("skipped: neither node nor bun is on PATH");
+        return;
+    }
+    let npm = npm_install("install");
+    let out = winrpc(&["upgrade"], &npm.root, &npm.dir.join("cache"), &registry()).env("PATH", &npm.path).output().expect("the binary runs");
+    assert!(text(&out.stderr).contains("Running: npm install -g winrpc@latest"), "stderr: {}", text(&out.stderr));
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", text(&out.stderr));
+    assert_eq!(std::fs::read_to_string(&npm.log).unwrap_or_default(), "install -g winrpc@latest\n");
+    let _ = std::fs::remove_dir_all(&npm.dir);
+}
+
 #[test]
 fn in_ci_nothing_is_checked_or_written() {
     let dir = temp_dir("ci");

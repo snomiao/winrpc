@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { delimiter, join } from "path";
 import { tooltipFor } from "../src/tray";
 
 // Updates (README "Updates") of the JavaScript, against a registry of our own on 127.0.0.1 that knows a
@@ -106,6 +106,44 @@ describe("winrpc upgrade", () => {
     const r = await run(["src/index.ts", "upgrade", "--chek"], userEnv(tmp("winrpc-cache-")));
     expect(r.stderr).toContain("Unknown argument: chek");
     expect(r.code).toBe(1);
+  });
+
+  /**
+   * npm's global layout: <prefix>/lib/node_modules/winrpc, its command in <prefix>/bin, and an npm first
+   * on PATH that only writes down its arguments, so that an install shows instead of happening.
+   */
+  function npmInstall() {
+    const prefix = tmp("winrpc-npm-");
+    const root = join(prefix, "lib", "node_modules", "winrpc");
+    mkdirSync(root, { recursive: true });
+    for (const file of ["package.json", "updates.mjs"]) cpSync(join(repo, file), join(root, file));
+    cpSync(join(repo, "src"), join(root, "src"), { recursive: true });
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"));
+    mkdirSync(join(prefix, "bin"));
+    symlinkSync(join(root, "src", "index.ts"), join(prefix, "bin", "winrpc"));
+    const fakes = join(prefix, "fakes");
+    mkdirSync(fakes);
+    const log = join(prefix, "npm-was-asked");
+    writeFileSync(join(fakes, "npm"), `#!/bin/sh\necho "$@" >> '${log}'\n`);
+    chmodSync(join(fakes, "npm"), 0o755);
+    const env = () => userEnv(tmp("winrpc-cache-"), { PATH: `${fakes}${delimiter}${process.env.PATH}` });
+    return { cli: join(root, "src", "index.ts"), log, env };
+  }
+
+  test.skipIf(process.platform === "win32")("--help prints the usage, exits 0 and installs nothing", async () => {
+    const npm = npmInstall();
+    const r = await run([npm.cli, "upgrade", "--help"], npm.env());
+    expect(r.stdout).toContain("winrpc upgrade");
+    expect(r.code).toBe(0);
+    expect(existsSync(npm.log)).toBe(false);
+  });
+
+  test.skipIf(process.platform === "win32")("installs with the package manager that installed it (here, a stand-in npm)", async () => {
+    const npm = npmInstall();
+    const r = await run([npm.cli, "upgrade"], npm.env());
+    expect(r.stderr).toContain("Running: npm install -g winrpc@latest");
+    expect(r.code).toBe(0);
+    expect(readFileSync(npm.log, "utf8")).toBe("install -g winrpc@latest\n");
   });
 });
 

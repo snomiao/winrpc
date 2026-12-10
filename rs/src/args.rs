@@ -13,6 +13,8 @@
 //!   number options with a plain decimal number;
 //! - `ahk-repl`, its positional `url` and its option `--lease`, likewise.
 //!
+//! `upgrade` is read by `upgrade` below, before all of this.
+//!
 //! Back to yargs: `serve` (and no command at all, which is `serve`), `tray`,
 //! any other command, an option yargs knows but this does not (`--version`,
 //! `--no-url`, `--url.x`, short flags), a repeated option, a third
@@ -157,6 +159,36 @@ fn lock(words: &[&str]) -> Option<Lock> {
     Some(Lock { action, lease: words.positionals.get(1).map(|s| s.to_string()), url: words.option("url"), owner: words.option("owner") })
 }
 
+/// `upgrade [--check] [--to <version>]` as yargs reads it, each option at
+/// most once and the version plain: the words after `upgrade`, which main.rs
+/// hands to update_check::upgrade before anything else. Anything else
+/// (`--help`, an option it does not have, a positional, `help`) is `None`
+/// and goes to yargs, which prints the help or says what is wrong, rather
+/// than an install starting.
+pub fn upgrade(argv: &[String]) -> Option<&[String]> {
+    let (first, rest) = argv.split_first()?;
+    if first != "upgrade" {
+        return None;
+    }
+    let (mut check, mut to) = (false, false);
+    let mut i = 0;
+    while i < rest.len() {
+        let word = rest[i].as_str();
+        if word == "--check" && !check {
+            check = true;
+        } else if word == "--to" && !to && rest.get(i + 1).is_some_and(|value| plain_value(value)) {
+            to = true;
+            i += 1;
+        } else if !to && word.strip_prefix("--to=").is_some_and(plain_value) {
+            to = true;
+        } else {
+            return None;
+        }
+        i += 1;
+    }
+    Some(rest)
+}
+
 fn ahk_repl(words: &[&str]) -> Option<AhkRepl> {
     let words = split(words, &["lease"], &[])?;
     if words.positionals.len() > 1 {
@@ -212,6 +244,29 @@ mod tests {
         assert_eq!(read("ahk-repl --lease=l u"), Some(Invocation::AhkRepl(AhkRepl { url: Some("u".into()), lease: Some("l".into()) })));
         for line in ["ahk-repl a b", "ahk-repl --url u", "ahk-repl --lease", "ahk-repl help"] {
             assert_eq!(read(line), None, "{line}");
+        }
+    }
+
+    #[test]
+    fn upgrade_lines() {
+        let of = |line: &str| {
+            let argv: Vec<String> = line.split(' ').filter(|w| !w.is_empty()).map(String::from).collect();
+            upgrade(&argv).map(|rest| rest.join(" "))
+        };
+        for (line, rest) in [
+            ("upgrade", ""),
+            ("upgrade --check", "--check"),
+            ("upgrade --to 1.2.3 --check", "--to 1.2.3 --check"),
+            ("upgrade --check --to=beta", "--check --to=beta"),
+        ] {
+            assert_eq!(of(line).as_deref(), Some(rest), "{line}");
+        }
+        for line in [
+            "upgrade --help", "upgrade help", "upgrade --chek", "upgrade 1.2.3", "upgrade --to", "upgrade --to --check", "upgrade --to=",
+            "upgrade --to -1", "upgrade --to help", "upgrade --check --check", "upgrade --to a --to=b", "upgrade --check true", "upgrade -h",
+            "upgrade --version", "--help", "lock", "",
+        ] {
+            assert_eq!(of(line), None, "{line}");
         }
     }
 }

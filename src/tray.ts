@@ -19,6 +19,7 @@
 import SysTray from "systray2";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
+import { watch } from "../updates.mjs";
 
 // 16x16 blue rounded square, white "W" (base64 PNG) — server reachable
 const ICON_OK =
@@ -161,11 +162,26 @@ async function buildMenu() {
   return { items, up: !!health };
 }
 
+/**
+ * The newest update notice (README "Updates"), set by `watch` in startTray.
+ * It goes in the icon's tooltip only: systray2 updates the menu's items by
+ * their position, so an item that comes and goes would shift the others.
+ */
+let updateNotice: string | null = null;
+
+/** The icon's tooltip: the server's state, then the first line of an update notice. */
+export function tooltipFor(up: boolean, notice: string | null): string {
+  const status = `winrpc :${PORT} — ${up ? "up" : "down"}`;
+  const update = notice?.split("\n")[0];
+  // Windows shows at most 127 characters of a tray icon's tooltip.
+  return update ? `${status}\n${update}`.slice(0, 120) : status;
+}
+
 function menuFor(items: any[], up: boolean) {
   return {
     icon: up ? ICON_OK : ICON_ERR,
     title: "",
-    tooltip: `winrpc :${PORT} — ${up ? "up" : "down"}`,
+    tooltip: tooltipFor(up, updateNotice),
     items,
   };
 }
@@ -176,6 +192,17 @@ async function refresh(systray: SysTray) {
 }
 
 export async function startTray() {
+  // The tray runs for days too: it looks for a newer winrpc once a day and
+  // shows the notice in its tooltip from the next refresh on.
+  watch({
+    pkg: "winrpc",
+    tool: "winrpc",
+    from: import.meta.url,
+    level: "notify",
+    onNotice: (text) => {
+      updateNotice = text;
+    },
+  });
   const { items, up } = await buildMenu();
 
   const systray = new SysTray({ menu: menuFor(items, up), debug: false, copyDir: false });

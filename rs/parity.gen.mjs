@@ -340,6 +340,11 @@ for (const [what, args] of [
   ["lock -- show", ["lock", "--", "show"]],
   ["ahk-repl with two URLs", ["ahk-repl", "http://127.0.0.1:9", "http://127.0.0.1:9"]],
   ["ahk-repl --url", ["ahk-repl", "--url", "http://127.0.0.1:9"]],
+  // The binary runs `upgrade` itself only as `upgrade [--check] [--to
+  // <version>]`, which asks npm, so no case runs that.
+  ["upgrade --help", ["upgrade", "--help"]],
+  ["upgrade with an unknown option", ["upgrade", "--chek"]],
+  ["upgrade with a positional", ["upgrade", "1.2.3"]],
 ]) {
   add(`yargs: ${what}`, args, { back: yargs, stdin: "" });
 }

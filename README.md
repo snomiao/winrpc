@@ -28,6 +28,7 @@ Windows desktop automation RPC server. Exposes AHK v2 script execution, PowerShe
 | `winrpc lock [--url …]` | `GET /lock`: lock state and lease |
 | `winrpc lock acquire --owner <who> [--label …] [--ttl s] [--wait s]` | Prints `{lease, expires_at}`; exits `75` if held |
 | `winrpc lock renew [lease] [--ttl s]` / `winrpc lock release [lease]` | lease from the argument or `$WINRPC_LEASE` |
+| `winrpc upgrade [--check] [--to <version>]` | Installs the latest version with the package manager that installed it (see [Updates](#updates)) |
 
 - URL from the argument / `--url`, else `$WINRPC_URL`; token from the URL username, else `$WINRPC_TOKEN`
   (sent as `Authorization: Bearer`); lease from `--lease`, else `$WINRPC_LEASE` (sent as `X-Winrpc-Lease`).
@@ -143,6 +144,35 @@ wscript scripts\tray-launch.vbs
 
 Set `PORT` (or `winrpc tray --port`) when the server is not on `12371`.
 
+## Updates
+
+A global install (bun, npm or pnpm) asks the npm registry about a newer winrpc at most once a day, in the
+background, and says so:
+
+- **Commands** print a notice on stderr when they exit, only at a terminal:
+
+  ```
+  winrpc 0.2.0 is available (this is 0.1.0). Update: bun add -g winrpc@latest
+  (WINRPC_UPDATES=off turns these notices off.)
+  ```
+
+- **`winrpc serve`** checks once a day while it runs, and writes each new notice once to its log, with
+  `[update]` in front. **`winrpc tray`** shows it in the icon's tooltip. Neither restarts anything by itself,
+  because the clients driving the server would lose it mid-flow.
+
+`winrpc upgrade [--check] [--to <version>]` installs the latest version with the package manager that
+installed it. `--check` only reports, and `--to` takes a version or a dist-tag. A running server keeps its
+version until it restarts.
+
+- `WINRPC_UPDATES=off|notify|auto` picks what happens. The default is `notify`. `auto` also installs the
+  update in the background, and it runs from the next start.
+- `WINRPC_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it all off.
+- It is off in CI, and when `NODE_ENV=test`.
+- A copy that isn't a global install gets no notice, and `upgrade` leaves it alone. That covers npx, bunx, a
+  project's dependency, and a checkout, such as the one `scripts/serve-loop.ps1` keeps current with git.
+
+It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
+
 ## Environment Variables
 
 | Variable | Default | Description |
@@ -152,6 +182,7 @@ Set `PORT` (or `winrpc tray --port`) when the server is not on `12371`.
 | `AHK_EXE` | `C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe` | AHK v2 executable path |
 | `AHK_TEMPLATES_DIR` | `<cwd>/ahk` | Directory containing `.template.ahk` files |
 | `IM_UI_LOCK_PATH` | `C:\tmp\im-ui.lock` | Cross-process lock file path |
+| `WINRPC_UPDATES` | `notify` | `off`, `notify` or `auto` (see [Updates](#updates)) |
 
 ## Used By
 

@@ -1,0 +1,177 @@
+//! Updates (README "Updates") of the binary, against a registry of our own
+//! on 127.0.0.1 that knows a newer winrpc, 9.9.9: `winrpc upgrade --check`,
+//! which the binary answers by starting updates.mjs with node or bun, and
+//! the check a native command starts in the background. A global install is
+//! laid out in a temporary directory as bun lays one out; nothing is
+//! installed. Where neither node nor bun is on PATH, the tests that need one
+//! say so and pass.
+
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+const BIN: &str = env!("CARGO_BIN_EXE_winrpc");
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The repository, which is the package root of a checkout.
+fn checkout() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("rs/ is in the repository").to_path_buf()
+}
+
+/// Whether node or bun is on PATH, where update_check looks for them.
+fn runtime_on_path() -> bool {
+    let Some(path) = std::env::var_os("PATH") else { return false };
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    std::env::split_paths(&path).any(|dir| ["node", "bun"].iter().any(|name| dir.join(format!("{name}{ext}")).is_file()))
+}
+
+/// A registry that answers `latest` with 9.9.9, and any other version with itself.
+fn registry() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("a port on 127.0.0.1");
+    let port = listener.local_addr().expect("its address").port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut reader = BufReader::new(&stream);
+            let mut request = String::new();
+            let _ = reader.read_line(&mut request);
+            let mut header = String::new();
+            while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
+                header.clear();
+            }
+            let path = request.split(' ').nth(1).unwrap_or("");
+            let (status, body) = match path.strip_prefix("/winrpc/") {
+                Some("latest") => ("200 OK", r#"{"version":"9.9.9"}"#.to_string()),
+                Some(version) => ("200 OK", format!(r#"{{"version":"{version}"}}"#)),
+                None => ("404 Not Found", "{}".to_string()),
+            };
+            let _ = write!(
+                &stream,
+                "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    format!("http://127.0.0.1:{port}/")
+}
+
+/// An empty directory of the test's own.
+fn temp_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("winrpc-updates-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a temporary directory");
+    dir
+}
+
+/// A global install as bun lays it out: <dir>/install/global/node_modules/winrpc.
+fn bun_global_install(dir: &Path) -> PathBuf {
+    let root = dir.join("install").join("global").join("node_modules").join("winrpc");
+    std::fs::create_dir_all(&root).expect("the package directory");
+    for file in ["package.json", "updates.mjs"] {
+        std::fs::copy(checkout().join(file), root.join(file)).expect("a file of the package");
+    }
+    root
+}
+
+/// The binary as a user's shell starts it, updates on, with its package at
+/// `root`, the cache in `cache` and our registry.
+fn winrpc(args: &[&str], root: &Path, cache: &Path, registry: &str) -> Command {
+    let mut command = Command::new(BIN);
+    command
+        .args(args)
+        .env("WINRPC_PACKAGE_ROOT", root)
+        .env("XDG_CACHE_HOME", cache)
+        .env("LOCALAPPDATA", cache)
+        .env("npm_config_registry", registry)
+        .env("NPM_CONFIG_REGISTRY", registry);
+    for name in [
+        "CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NODE_ENV",
+        "NO_UPDATE_NOTIFIER", "WINRPC_UPDATES", "WINRPC_NO_UPDATE_NOTIFIER", "WINRPC_NO_NATIVE", "WINRPC_URL", "WINRPC_TOKEN",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).replace("\r\n", "\n")
+}
+
+fn state(cache: &Path) -> String {
+    std::fs::read_to_string(cache.join("winrpc").join("update-check.txt")).unwrap_or_default()
+}
+
+fn wait_for(what: &str, ok: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !ok() {
+        assert!(Instant::now() < end, "timed out waiting for {what}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn upgrade_check_from_a_checkout_leaves_it_alone() {
+    if !runtime_on_path() {
+        eprintln!("skipped: neither node nor bun is on PATH");
+        return;
+    }
+    let dir = temp_dir("checkout");
+    let out = winrpc(&["upgrade", "--check"], &checkout(), &dir, &registry()).output().expect("the binary runs");
+    assert_eq!(
+        text(&out.stdout),
+        format!("winrpc 9.9.9 is available (this is {VERSION}).\nUpdate it where it was installed (a checkout).\n"),
+        "stderr: {}",
+        text(&out.stderr)
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn upgrade_check_names_the_command_of_a_global_install() {
+    if !runtime_on_path() {
+        eprintln!("skipped: neither node nor bun is on PATH");
+        return;
+    }
+    let dir = temp_dir("global");
+    let root = bun_global_install(&dir);
+    let out = winrpc(&["upgrade", "--check"], &root, &dir.join("cache"), &registry()).output().expect("the binary runs");
+    assert_eq!(
+        text(&out.stdout),
+        format!("winrpc 9.9.9 is available (this is {VERSION}).\nUpdate: bun add -g winrpc@latest\n"),
+        "stderr: {}",
+        text(&out.stderr)
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_command_starts_the_check_in_the_background() {
+    if !runtime_on_path() {
+        eprintln!("skipped: neither node nor bun is on PATH");
+        return;
+    }
+    let dir = temp_dir("background");
+    let cache = dir.join("cache");
+    let root = bun_global_install(&dir);
+    // `lock` without a URL: the binary says so itself, and sends nothing.
+    let out = winrpc(&["lock"], &root, &cache, &registry()).output().expect("the binary runs");
+    assert!(!text(&out.stderr).contains("9.9.9"), "no notice off a terminal: {}", text(&out.stderr));
+    wait_for("the background check", || state(&cache).contains("latest=9.9.9"));
+    assert!(state(&cache).contains("command=bun add -g winrpc@latest"), "{}", state(&cache));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn in_ci_nothing_is_checked_or_written() {
+    let dir = temp_dir("ci");
+    let cache = dir.join("cache");
+    let root = bun_global_install(&dir);
+    let out = winrpc(&["lock"], &root, &cache, &registry()).env("CI", "true").output().expect("the binary runs");
+    assert!(!text(&out.stderr).contains("9.9.9"), "{}", text(&out.stderr));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(!cache.join("winrpc").exists(), "a state file in CI: {}", state(&cache));
+    let _ = std::fs::remove_dir_all(&dir);
+}

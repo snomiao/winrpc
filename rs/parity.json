@@ -2849,6 +2849,42 @@
       "handback": "yargs's own reading of the command line"
     },
     {
+      "name": "yargs: upgrade --help",
+      "args": [
+        "upgrade",
+        "--help"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs's own reading of the command line"
+    },
+    {
+      "name": "yargs: upgrade with an unknown option",
+      "args": [
+        "upgrade",
+        "--chek"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs's own reading of the command line"
+    },
+    {
+      "name": "yargs: upgrade with a positional",
+      "args": [
+        "upgrade",
+        "1.2.3"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs's own reading of the command line"
+    },
+    {
       "name": "bun env: WINRPC_URL in .env",
       "args": [
         "lock"

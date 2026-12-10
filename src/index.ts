@@ -3,9 +3,22 @@ import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { createInterface } from "readline";
 import { installConsoleRedaction, redactUrl } from "./redact";
+import { onStart, packageRoot, upgrade, versionAt, watch } from "../updates.mjs";
 
 // The token never reaches the terminal: every console.* call is redacted (help, errors, debug).
 installConsoleRedaction();
+
+const PKG = "winrpc";
+
+// Is there a newer winrpc? Asked at most once a day, in the background, and told when the command
+// exits: on stderr, at a terminal, for a global install only. WINRPC_UPDATES=off turns it off; CI has
+// it off. `upgrade` asks the registry itself and says what it found, so it goes without.
+if (hideBin(process.argv).find((a) => !a.startsWith("-")) !== "upgrade") {
+  onStart({ pkg: PKG, tool: PKG, from: import.meta.url, level: "notify" });
+}
+
+/** An update notice as lines of the server's log. */
+const updateLog = (text: string) => text.split("\n").map((line) => `[update] ${line}`).join("\n");
 
 // ./server and ./auth are imported in serve() only: importing auth creates a token in ./.env.local when
 // none is set, which a client command (even --help) must never do.
@@ -17,6 +30,9 @@ async function serve(host: string, port: number) {
     console.log(`  AHK_TEMPLATES_DIR=${process.env.AHK_TEMPLATES_DIR ?? "<cwd>/ahk"}`);
     console.log(`  Platform: ${process.platform}  PID: ${process.pid}`);
     printTokenBanner(host, port);
+    // The server runs for days: it looks for a newer winrpc once a day and logs each new notice once.
+    // It never installs or restarts by itself; the clients that drive it would lose it mid-flow.
+    watch({ pkg: PKG, tool: PKG, from: import.meta.url, level: "notify", onNotice: (text) => console.error(updateLog(text)) });
   });
 }
 
@@ -192,6 +208,18 @@ await yargs(hideBin(process.argv))
       process.env.PORT = String(argv.port);
       const { startTray } = await import("./tray");
       await startTray();
+    },
+  )
+  .command(
+    "upgrade",
+    "Install the latest winrpc with the package manager that installed it",
+    (y) => y
+      .option("check", { type: "boolean", describe: "Only say whether a newer version exists" })
+      .option("to", { type: "string", describe: "Install this version or dist-tag instead of latest" }),
+    async (argv) => {
+      const root = packageRoot(import.meta.url, PKG);
+      const args = [...(argv.check ? ["--check"] : []), ...(argv.to === undefined ? [] : ["--to", argv.to])];
+      process.exit(await upgrade({ pkg: PKG, tool: PKG, current: (root && versionAt(root)) || "0.0.0", root, args }));
     },
   )
   .strict()

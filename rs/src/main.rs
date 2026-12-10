@@ -28,6 +28,10 @@ mod json;
 mod machine;
 mod redact;
 mod room;
+// Copied from a template: `poll` (for a process that runs for days) is
+// winrpc's JavaScript's job, so it is not used here.
+#[allow(dead_code)]
+mod update_check;
 mod url;
 #[cfg(test)]
 mod vectors;
@@ -54,14 +58,34 @@ pub struct Answer {
     pub code: i32,
 }
 
+/// Updates (README "Updates"): what update_check needs to know of winrpc.
+fn updates_config() -> update_check::Config<'static> {
+    update_check::Config {
+        tool: "winrpc",
+        package: "winrpc",
+        current: env!("CARGO_PKG_VERSION"),
+        root: js_fallback::package_root(),
+        level: update_check::Level::Notify,
+        interval: update_check::DAY,
+    }
+}
+
 fn main() {
     // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
+    // A check for a newer winrpc at most once a day, in the background, and
+    // its notice after a native command's output. A command handed back to
+    // the JavaScript gets the notice from there.
+    let config = updates_config();
+    let updates = update_check::start(&config);
     if let (Some(args), true) = (&args, native()) {
+        if let Some(rest) = args::upgrade(args) {
+            std::process::exit(update_check::upgrade(&config, rest));
+        }
         // A panic before anything has been printed is a hand-back too: a bug
         // in a ported command must not cost the user their command.
         if let Some(answer) = js_fallback::attempt(|| answer(args)) {
-            finish(answer);
+            finish(answer, updates);
         }
     }
     drop(args);
@@ -87,9 +111,9 @@ fn answer(args: &[String]) -> Result<Answer, HandBack> {
     Ok(answer)
 }
 
-/// Prints and exits. A reader that has gone away is not an error, as it is
-/// not for bun.
-fn finish(answer: Answer) -> ! {
+/// Prints and exits, with the update notice (if any) after the answer. A
+/// reader that has gone away is not an error, as it is not for bun.
+fn finish(answer: Answer, updates: update_check::Updates) -> ! {
     use std::io::Write as _;
 
     for write in &answer.writes {
@@ -104,5 +128,6 @@ fn finish(answer: Answer) -> ! {
             }
         };
     }
+    updates.finish();
     std::process::exit(answer.code)
 }

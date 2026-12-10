@@ -33,6 +33,8 @@ const ROOT: &[&str] = &[
     "                                steps (JSON)",
     "  winrpc tray                   Show a system-tray icon tracking this host's",
     "                                winrpc server",
+    "  winrpc upgrade                Install the latest winrpc with the package",
+    "                                manager that installed it",
     "",
     "Options:",
     "  --version  Show version number                                       [boolean]",

@@ -76,9 +76,11 @@ fn main() {
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
     // A check for a newer winrpc at most once a day, in the background, and
     // its notice after a native command's output. A command handed back to
-    // the JavaScript gets the notice from there.
+    // the JavaScript gets the notice from there. Not for `upgrade`, which
+    // checks for itself, and whose install must not meet one a background
+    // check would start.
     let config = updates_config();
-    let updates = update_check::start(&config);
+    let updates = (!args.as_deref().is_some_and(update_check::is_upgrade)).then(|| update_check::start(&config));
     if let (Some(args), true) = (&args, native()) {
         if let Some(rest) = args::upgrade(args) {
             std::process::exit(update_check::upgrade(&config, rest));
@@ -114,7 +116,7 @@ fn answer(args: &[String]) -> Result<Answer, HandBack> {
 
 /// Prints and exits, with the update notice (if any) after the answer. A
 /// reader that has gone away is not an error, as it is not for bun.
-fn finish(answer: Answer, updates: update_check::Updates) -> ! {
+fn finish(answer: Answer, updates: Option<update_check::Updates>) -> ! {
     use std::io::Write as _;
 
     for write in &answer.writes {
@@ -129,6 +131,8 @@ fn finish(answer: Answer, updates: update_check::Updates) -> ! {
             }
         };
     }
-    updates.finish();
+    if let Some(updates) = updates {
+        updates.finish();
+    }
     std::process::exit(answer.code)
 }

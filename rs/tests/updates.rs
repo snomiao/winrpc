@@ -56,7 +56,10 @@ fn registry() -> String {
     format!("http://127.0.0.1:{port}/")
 }
 
-/// An empty directory of the test's own.
+/// An empty directory of the test's own, in the system's temporary one. On
+/// GitHub's Windows runners that is a short (8.3) path, `C:\Users\RUNNER~1\…`,
+/// where the binary and updates.mjs have to name a copy alike all the same
+/// (see a_command_starts_the_check_in_the_background).
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("winrpc-updates-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -88,6 +91,7 @@ fn winrpc(args: &[&str], root: &Path, cache: &Path, registry: &str) -> Command {
     for name in [
         "CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NODE_ENV",
         "NO_UPDATE_NOTIFIER", "WINRPC_UPDATES", "WINRPC_NO_UPDATE_NOTIFIER", "WINRPC_NO_NATIVE", "WINRPC_URL", "WINRPC_TOKEN",
+        "SUDO_USER",
     ] {
         command.env_remove(name);
     }
@@ -98,14 +102,31 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
-fn state(cache: &Path) -> String {
-    std::fs::read_to_string(cache.join("winrpc").join("update-check.txt")).unwrap_or_default()
+/// The state files in `cache`, of any copy (`update-check-<copy id>.txt`).
+fn state_files(cache: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(cache.join("winrpc")) else { return Vec::new() };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("update-check")))
+        .collect()
 }
 
-fn wait_for(what: &str, ok: impl Fn() -> bool) {
+/// The state a test's one copy left (each test has a cache of its own): all
+/// of its state files, should there be more than one.
+fn state(cache: &Path) -> String {
+    state_files(cache)
+        .iter()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "txt"))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn wait_for(what: &str, ok: impl Fn() -> bool, seen: impl Fn() -> String) {
     let end = Instant::now() + Duration::from_secs(20);
     while !ok() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
+        assert!(Instant::now() < end, "timed out waiting for {what}; {}", seen());
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -159,8 +180,15 @@ fn a_command_starts_the_check_in_the_background() {
     // `lock` without a URL: the binary says so itself, and sends nothing.
     let out = winrpc(&["lock"], &root, &cache, &registry()).output().expect("the binary runs");
     assert!(!text(&out.stderr).contains("9.9.9"), "no notice off a terminal: {}", text(&out.stderr));
-    wait_for("the background check", || state(&cache).contains("latest=9.9.9"));
+    wait_for("the background check", || state(&cache).contains("latest=9.9.9"), || {
+        format!("state files: {:?}, state: {}", state_files(&cache), state(&cache))
+    });
     assert!(state(&cache).contains("command=bun add -g winrpc@latest"), "{}", state(&cache));
+    // The binary (which marked the check as started) and updates.mjs (which
+    // made it) keep the state of this copy in one file, on Windows from a
+    // short (8.3) path too.
+    let txt = |path: &PathBuf| path.extension().is_some_and(|ext| ext == "txt");
+    assert_eq!(state_files(&cache).iter().filter(|path| txt(path)).count(), 1, "{:?}", state_files(&cache));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -246,12 +274,22 @@ fn upgrade_installs_with_the_package_manager_that_installed_it() {
 
 #[test]
 fn in_ci_nothing_is_checked_or_written() {
-    let dir = temp_dir("ci");
+    nothing_is_checked_or_written("ci", ("CI", "true"));
+}
+
+#[test]
+fn under_sudo_nothing_is_checked_or_written() {
+    nothing_is_checked_or_written("sudo", ("SUDO_USER", "someone"));
+}
+
+/// A native command from a global install, with `switch` set: no check, no state file of any copy.
+fn nothing_is_checked_or_written(name: &str, switch: (&str, &str)) {
+    let dir = temp_dir(name);
     let cache = dir.join("cache");
     let root = bun_global_install(&dir);
-    let out = winrpc(&["lock"], &root, &cache, &registry()).env("CI", "true").output().expect("the binary runs");
+    let out = winrpc(&["lock"], &root, &cache, &registry()).env(switch.0, switch.1).output().expect("the binary runs");
     assert!(!text(&out.stderr).contains("9.9.9"), "{}", text(&out.stderr));
     std::thread::sleep(Duration::from_secs(1));
-    assert!(!cache.join("winrpc").exists(), "a state file in CI: {}", state(&cache));
+    assert!(state_files(&cache).is_empty(), "with {}={}: {:?}", switch.0, switch.1, state_files(&cache));
     let _ = std::fs::remove_dir_all(&dir);
 }

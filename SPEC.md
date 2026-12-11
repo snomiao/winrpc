@@ -49,13 +49,19 @@ Invalid/missing token → `401 Unauthorized` with
 
 Base URL: `http://<host>:<port>`.
 
+Every response to a request that passed the token check carries `X-Winrpc-Version` (the winrpc
+version, `+checkout` added when the server runs from a checkout) and `X-Winrpc-Protocol` (the protocol
+number, now `1`). A request without a valid token gets neither: not its 401, not `/health`. Clients
+send the same two headers for themselves; the server does not act on them (README "Versions").
+
 ### `GET /health`
 
-Unauthenticated. Returns `{ ok: true, uptime, pid }`.
+Unauthenticated. Returns `{ ok: true, uptime, pid }`; to a request with a valid token also
+`version` and `protocol`.
 
 ### `GET /version`
 
-Returns package version.
+Returns `{ commit, platform, node, version, protocol }`.
 
 ### `GET /lock` / `POST /lock/force-unlock`
 

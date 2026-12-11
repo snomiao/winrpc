@@ -51,7 +51,8 @@
 //
 // The requests go to WINRPC_PARITY_LOG (default $TMPDIR/requests.log), one
 // line each: method and target, then the headers a winrpc server reads
-// (host, authorization, x-winrpc-lease, content-type), then the body; with
+// (host, authorization, x-winrpc-lease, content-type) and those a client
+// says itself with (x-winrpc-version, x-winrpc-protocol), then the body; with
 // "listen": "both", first the address that was asked (v4 or v6). A
 // token is written as it is only when it is one of the cases' made-up ones
 // (it says "fake"). Neither variable reaches the command.
@@ -141,6 +142,8 @@ const standIn = (via, routes) => net.createServer((socket) => {
       `authorization: ${shownToken(headers.authorization)}`,
       `x-winrpc-lease: ${headers["x-winrpc-lease"] ?? "(none)"}`,
       `content-type: ${headers["content-type"] ?? "(none)"}`,
+      `x-winrpc-version: ${headers["x-winrpc-version"] ?? "(none)"}`,
+      `x-winrpc-protocol: ${headers["x-winrpc-protocol"] ?? "(none)"}`,
       body,
     ].join("\t"));
     reply(socket, routes, `${method} ${target}`);

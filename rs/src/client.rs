@@ -7,7 +7,10 @@
 //! - `lock acquire` without `--owner`, `lock renew|release` without a lease;
 //! - `lock show`: the GET, and the three ways an answer ends it (423,
 //!   another status that is not ok, and the JSON printed again). A failed
-//!   connection goes back: bun names it in words of its own.
+//!   connection goes back: bun names it in words of its own. The request
+//!   carries this client's version and protocol, and an answer from a server
+//!   older than this client or on another protocol is preceded by the notice
+//!   of rs/src/peer.rs (`notePeer`).
 //!
 //! Back to the JavaScript, before anything was sent: every request that
 //! creates or changes something (`lock acquire|renew|release` with what
@@ -22,6 +25,7 @@ use crate::args::{Action, AhkRepl, Lock};
 use crate::http;
 use crate::json::{self, Fail, Json};
 use crate::machine::Machine;
+use crate::peer;
 use crate::redact;
 use crate::room::{Kind, Stream, Write};
 use crate::url::{self, Url};
@@ -149,16 +153,30 @@ fn plain_header(value: &str) -> bool {
     value.bytes().all(|b| (0x20..0x7f).contains(&b)) && !value.starts_with(' ') && !value.ends_with(' ')
 }
 
+/// `c.base`: the URL without user and password, and without a last `/`.
+fn base(url: &Url) -> String {
+    let shown = url.without_credentials();
+    shown.strip_suffix('/').map(str::to_string).unwrap_or(shown)
+}
+
 /// `postJson(c, "/lock")`
 fn show(client: &Client, mut out: Out<'_>) -> Result<Answer, HandBack> {
-    if out.machine.proxy_set() || !client.headers.iter().all(|(_, value)| plain_header(value)) {
+    // The headers `resolveClient` adds last: this client's version and protocol.
+    let own = peer::own_version(&crate::js_fallback::package_root().ok_or(HandBack)?)?;
+    let mut headers = client.headers.clone();
+    headers.extend(peer::client_headers(own.as_deref()));
+    if out.machine.proxy_set() || !headers.iter().all(|(_, value)| plain_header(value)) {
         return Err(HandBack);
     }
     let path = "/lock";
     // `${base}${path}`, where base is the URL without user and password
     // and without a last `/`.
     let target = format!("{}{path}", client.url.path.strip_suffix('/').unwrap_or(&client.url.path));
-    let response = http::get(&client.url, &target, &client.headers)?;
+    let response = http::get(&client.url, &target, &headers)?;
+    // `notePeer(c, res)`, before anything else is printed.
+    if let Some(notice) = peer::notice(&base(&client.url), &peer::peer_of(&response.headers), own.as_deref()) {
+        out.error(&notice)?;
+    }
     let text = String::from_utf8(response.body).map_err(|_| HandBack)?;
     if text.starts_with('\u{feff}') {
         return Err(HandBack);
@@ -205,6 +223,13 @@ mod tests {
 
     fn held(text: &str) -> Result<String, Fail> {
         lease_held(&json::parse_js(text).unwrap_or(Json::Obj(Vec::new())))
+    }
+
+    #[test]
+    fn the_base_url() {
+        for (raw, shown) in [("http://tok@127.0.0.1:12371/", "http://127.0.0.1:12371"), ("HTTP://LOCALHOST:80/a/b/", "http://localhost/a/b"), ("http://h/x", "http://h/x")] {
+            assert_eq!(base(&url::parse(raw).unwrap()), shown, "{raw}");
+        }
     }
 
     #[test]

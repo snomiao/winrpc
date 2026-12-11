@@ -26,6 +26,7 @@ mod http;
 mod js_fallback;
 mod json;
 mod machine;
+mod peer;
 mod redact;
 mod room;
 // Copied from a template: `poll` (for a process that runs for days) is

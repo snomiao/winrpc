@@ -2,6 +2,7 @@
 import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 import { createInterface } from "readline";
+import { clientHeaders, ownVersion, peerOf, serverNotice } from "./peer";
 import { installConsoleRedaction, redactUrl } from "./redact";
 import { onStart, packageRoot, upgrade, versionAt, watch } from "../updates.mjs";
 
@@ -38,10 +39,12 @@ async function serve(host: string, port: number) {
 
 // ── client ───────────────────────────────────────────────────────────────────
 // base URL = --url / positional (default $WINRPC_URL), user part stripped; token = URL username, else
-// $WINRPC_TOKEN; lease = --lease, else $WINRPC_LEASE.
+// $WINRPC_TOKEN; lease = --lease, else $WINRPC_LEASE; and this client's version and protocol (src/peer.ts).
 interface Client {
   base: string;
   headers: Record<string, string>;
+  /** This client's version, as src/peer.ts gives it. */
+  own: string | null;
 }
 
 function resolveClient(target: string | undefined, lease?: string): Client {
@@ -64,7 +67,20 @@ function resolveClient(target: string | undefined, lease?: string): Client {
   if (token) headers["authorization"] = `Bearer ${token}`;
   const l = lease ?? process.env.WINRPC_LEASE;
   if (l) headers["x-winrpc-lease"] = l;
-  return { base: u.toString().replace(/\/$/, ""), headers };
+  const own = ownVersion();
+  Object.assign(headers, clientHeaders(own));
+  return { base: u.toString().replace(/\/$/, ""), headers, own };
+}
+
+// A server older than this client, or on another protocol, is named once per run on stderr, before the
+// answer, with how to update the side that is behind (src/peer.ts). A server that says neither: nothing.
+let peerSaid = false;
+function notePeer(c: Client, res: Response) {
+  if (peerSaid) return;
+  const text = serverNotice(c.base, peerOf(res.headers), c.own);
+  if (!text) return;
+  peerSaid = true;
+  console.error(text);
 }
 
 // 423: another owner holds a UI lease. EX_TEMPFAIL, so a caller can wait until expires_at and retry.
@@ -87,6 +103,7 @@ async function postJson(c: Client, path: string, body?: unknown) {
     console.error(`error: cannot reach winrpc at ${c.base} (${path}): ${e?.code ?? e?.message ?? e}`);
     process.exit(1);
   }
+  notePeer(c, res);
   const txt = await res.text();
   let data: any = {};
   try { data = JSON.parse(txt); } catch {}
@@ -123,6 +140,7 @@ async function ahkRepl(c: Client) {
     if (!script) { if (tty) rl.prompt(); return; }
     try {
       const res = await fetch(endpoint, { method: "POST", headers, body: script });
+      notePeer(c, res);
       const data: any = await res.json().catch(async () => ({ stderr: await res.text() }));
       if (res.status === 423) {
         printLeaseHeld(data);

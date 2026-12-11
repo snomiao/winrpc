@@ -53,6 +53,9 @@ pub struct Response {
     pub status: u16,
     /// `res.statusText`: the reason phrase as sent.
     pub reason: String,
+    /// Every header line, in order: the name in lower case, the value
+    /// without the spaces and tabs around it, as `res.headers` holds them.
+    pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
 
@@ -240,6 +243,7 @@ pub fn read_response(stream: &mut dyn Read) -> Result<Response, HandBack> {
     let mut length: Option<usize> = None;
     let mut chunked = false;
     let mut transfer_encoding = false;
+    let mut headers = Vec::new();
     loop {
         let line = reader.line()?;
         if line.is_empty() {
@@ -272,6 +276,7 @@ pub fn read_response(stream: &mut dyn Read) -> Result<Response, HandBack> {
             "content-encoding" => return Err(HandBack),
             _ => {}
         }
+        headers.push((name, value));
     }
     if transfer_encoding && length.is_some() {
         return Err(HandBack);
@@ -307,7 +312,7 @@ pub fn read_response(stream: &mut dyn Read) -> Result<Response, HandBack> {
     } else {
         reader.rest()?
     };
-    Ok(Response { status, reason: reason.to_string(), body })
+    Ok(Response { status, reason: reason.to_string(), headers, body })
 }
 
 #[cfg(test)]
@@ -356,6 +361,14 @@ mod tests {
         assert_eq!(read("HTTP/1.1 410 Gone Away\r\ncontent-type: text/plain\r\n\r\nbye"), Ok((410, "Gone Away".into(), "bye".into())));
         assert_eq!(read("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\n{\"a\r\n4\r\n\":1}\r\n0\r\n\r\n"), Ok((200, "OK".into(), "{\"a\":1}".into())));
         assert_eq!(read("HTTP/1.0 204 No Content\r\n\r\n"), Ok((204, "No Content".into(), "".into())));
+    }
+
+    #[test]
+    fn the_headers() {
+        let mut bytes = &b"HTTP/1.1 200 OK\r\nX-Winrpc-Version: \t0.2.0 \r\nx-winrpc-protocol:1\r\nX-Winrpc-Version:\r\nContent-Length: 2\r\n\r\n{}"[..];
+        let headers = read_response(&mut bytes).map(|r| r.headers).unwrap();
+        let expected = [("x-winrpc-version", "0.2.0"), ("x-winrpc-protocol", "1"), ("x-winrpc-version", ""), ("content-length", "2")];
+        assert_eq!(headers, expected.map(|(n, v)| (n.to_string(), v.to_string())));
     }
 
     #[test]

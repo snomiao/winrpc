@@ -56,14 +56,12 @@ fn registry() -> String {
     format!("http://127.0.0.1:{port}/")
 }
 
-/// An empty directory of the test's own.
-///
-/// It is under the target directory, not the system's temporary one: on
-/// Windows that can be a short (8.3) path, such as GitHub's
-/// `C:\Users\RUNNER~1\…`, which the binary and updates.mjs do not name a
-/// copy alike by, and a package installed there is not what this tests.
+/// An empty directory of the test's own, in the system's temporary one. On
+/// GitHub's Windows runners that is a short (8.3) path, `C:\Users\RUNNER~1\…`,
+/// where the binary and updates.mjs have to name a copy alike all the same
+/// (see a_command_starts_the_check_in_the_background).
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("winrpc-updates-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("winrpc-updates-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a temporary directory");
     dir
@@ -187,7 +185,8 @@ fn a_command_starts_the_check_in_the_background() {
     });
     assert!(state(&cache).contains("command=bun add -g winrpc@latest"), "{}", state(&cache));
     // The binary (which marked the check as started) and updates.mjs (which
-    // made it) keep the state of this copy in one file.
+    // made it) keep the state of this copy in one file, on Windows from a
+    // short (8.3) path too.
     let txt = |path: &PathBuf| path.extension().is_some_and(|ext| ext == "txt");
     assert_eq!(state_files(&cache).iter().filter(|path| txt(path)).count(), 1, "{:?}", state_files(&cache));
     let _ = std::fs::remove_dir_all(&dir);

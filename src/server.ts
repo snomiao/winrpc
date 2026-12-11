@@ -2,8 +2,8 @@
  * win-automation-server — generic Windows UI automation HTTP server.
  *
  * Endpoints:
- *   GET  /health              — uptime check
- *   GET  /version             — git commit + platform
+ *   GET  /health              — uptime check, winrpc version and protocol
+ *   GET  /version             — git commit + platform, winrpc version and protocol
  *   GET  /lock                — current UI lock state (+ the active lease: owner, expires_at; never its id)
  *   POST /lock/acquire        — take a UI lease {owner, ttl_ms?, label?, wait_ms?} → {lease, expires_at} | 423
  *   POST /lock/renew          — extend it {lease, ttl_ms?} (capped) → {expires_at} | 410
@@ -20,6 +20,8 @@
  * Multiple clients (wx-cli, qq-cli, …) all share the same lock file.
  * A lease (lease.ts) holds that lock across requests: the holder sends `X-Winrpc-Lease: <id>`;
  * guarded endpoints (WINRPC_LEASE_GUARDS) answer 423 {holder, expires_at} to everyone else.
+ *
+ * Every answer carries X-Winrpc-Version and X-Winrpc-Protocol (src/peer.ts).
  */
 
 import { AsyncLocalStorage } from "async_hooks";
@@ -32,6 +34,10 @@ import { readLockState, forceUnlockUi, acquireUiLock, keepAlive } from "./ui-loc
 import { acquireLease, activeLease, dropLease, gate, isHolder, leaseGuards, releaseLease, renewLease } from "./lease";
 import { checkAuth } from "./auth";
 import { redactSecrets } from "./redact";
+import { ownVersion, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER } from "./peer";
+
+/** This server's winrpc version (src/peer.ts): in the headers of every answer, and in /health and /version. */
+const VERSION = ownVersion();
 
 // ── In-process UI serialization queue ────────────────────────────────────────
 // Serializes concurrent requests within this server process. The cross-process
@@ -125,17 +131,20 @@ export function makeApp() {
       const msg = redactSecrets(error instanceof Error ? error.message : String(error));
       return Response.json({ ok: false, stdout: "", stderr: msg, exitCode: 1 }, { status: 500 });
     })
-    .onRequest(({ request }) => {
+    .onRequest(({ request, set }) => {
+      // Every answer, a 401 too, says which winrpc this is; a client compares it with its own (src/peer.ts).
+      if (VERSION) set.headers[VERSION_HEADER] = VERSION;
+      set.headers[PROTOCOL_HEADER] = String(PROTOCOL);
       // /health is unauthenticated (for uptime checks without token)
       if (new URL(request.url).pathname === "/health") return;
       const err = checkAuth(request.headers.get("authorization"));
       if (err) throw err;
     })
-    .get("/health", () => ({ ok: true, uptime: process.uptime(), pid: process.pid }))
+    .get("/health", () => ({ ok: true, uptime: process.uptime(), pid: process.pid, version: VERSION, protocol: PROTOCOL }))
     .get("/version", async () => {
       const rev = await Bun.spawn(["git", "rev-parse", "--short", "HEAD"], { stdout: "pipe" });
       const commit = (await new Response(rev.stdout).text()).trim();
-      return { commit, platform: process.platform, node: process.version };
+      return { commit, platform: process.platform, node: process.version, version: VERSION, protocol: PROTOCOL };
     })
     .get("/lock", () => {
       const state = readLockState();

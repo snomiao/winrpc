@@ -2134,6 +2134,600 @@
       ]
     },
     {
+      "name": "peer: a server newer than this client",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"999.0.0\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server older than this client",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: an older server that gives no protocol",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: an older server, a prerelease",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1-beta.2\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server run from a checkout is not called older",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1+checkout\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server on an older protocol",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server run from a checkout on an older protocol",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1+checkout\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server on a newer protocol",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"999.0.0\"],[\"X-Winrpc-Protocol\",\"2\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a server on a newer protocol that gives no version",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Protocol\",\"2\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a protocol with leading zeros",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"999.0.0\"],[\"X-Winrpc-Protocol\",\"0001\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a protocol that is not a number",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"one\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a protocol of ten digits",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Protocol\",\"1234567890\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a version that is not one",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"latest\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a version with a space",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1 beta\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a version of 65 characters",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: an empty version",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: the headers in lower case and padded",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nx-winrpc-version: \\t0.0.1 \\r\\nx-winrpc-protocol:1\\r\\nContent-Length: 2\\r\\n\\r\\n{}\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: the version given twice",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nX-Winrpc-Version: 0.0.1\\r\\nX-Winrpc-Version: 0.0.1\\r\\nX-Winrpc-Protocol: 0\\r\\nContent-Length: 2\\r\\n\\r\\n{}\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: the protocol given twice",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nX-Winrpc-Version: 0.0.1\\r\\nX-Winrpc-Protocol: 1\\r\\nX-Winrpc-Protocol: 1\\r\\nContent-Length: 2\\r\\n\\r\\n{}\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a 410 from an older server",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":410,\"json\":{\"ok\":false,\"error\":\"no such lease (expired or released)\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a 401 from an older server",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":401,\"body\":\"Unauthorized — include access token in URL: http://<token>@host:port\",\"headers\":[[\"Content-Type\",\"text/plain;charset=utf-8\"],[\"WWW-Authenticate\",\"Basic realm=\\\"winrpc\\\"\"],[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a 423 from an older server",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}},\"files\":true}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: the URL is named without its token, with its path",
+      "args": [
+        "lock",
+        "--url",
+        "http://fake-token-0123456789abcdef@MOCKHOST/winrpc/"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /winrpc/lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: a token that is a word of the notice is masked in it",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}",
+        "WINRPC_TOKEN": "protocol"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: NO_COLOR and an older server",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}",
+        "NO_COLOR": "1"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: FORCE_COLOR and a server on an older protocol",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}",
+        "FORCE_COLOR": "1"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ],
+      "handback": "bun colours console.error under FORCE_COLOR"
+    },
+    {
+      "name": "peer: a server on an older protocol, to a terminal",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ],
+      "handback": "bun colours console.error on a terminal"
+    },
+    {
+      "name": "peer: a newer server to a terminal",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"X-Winrpc-Version\",\"999.0.0\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "peer: ahk-repl says it once for three lines",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
+      },
+      "stdin": "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ],
+      "handback": "a request that changes something is sent by the JavaScript"
+    },
+    {
       "name": "lock: no URL",
       "args": [
         "lock"
@@ -4232,6 +4826,26 @@
       "env": {
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":410,\"json\":{\"ok\":false,\"error\":\"no such lease (expired or released)\"}}},\"pipe\":{\"stream\":\"stderr\",\"fill\":0}}"
       },
+      "after": [
+        "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "room: the notice of an older server and a 410 into a pipe read late",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":410,\"json\":{\"ok\":false,\"error\":\"no such lease (expired or released)\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}},\"pipe\":{\"stream\":\"stderr\",\"fill\":0}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
       "after": [
         "sort -u <ROOT>/requests.log"
       ]

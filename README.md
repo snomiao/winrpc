@@ -6,8 +6,8 @@ Windows desktop automation RPC server. Exposes AHK v2 script execution, PowerShe
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/health` | Uptime check |
-| `GET` | `/version` | Git commit + platform |
+| `GET` | `/health` | Uptime check, and the winrpc version and protocol (see [Versions](#versions)) |
+| `GET` | `/version` | Git commit + platform, and the winrpc version and protocol |
 | `POST` | `/ahk-eval` | Execute AHK v2 script (body = script text; `?gui=1` for GUI mode) |
 | `POST` | `/run-template` | Execute named AHK template (`{name, vars?, gui?, timeout?}`) |
 | `POST` | `/shell` | Execute PowerShell inline (body = command text, 60s timeout) |
@@ -122,7 +122,8 @@ answers and red when it does not; the menu is rebuilt from `/health` + `/lock`
 every 5s.
 
 Menu:
-- **status line** — uptime and PID from `/health`
+- **status line** — the server's version, uptime and PID from `/health`, with `older than this tray (…)`
+  when the server runs an older winrpc than the tray, e.g. after `winrpc upgrade` until the server restarts
 - **Copy WINRPC_URL** — puts `http://<token>@localhost:<port>` on the clipboard
 - **Open .../health** — opens it in the default browser
 - **UI lock** line, plus **Force-unlock UI lock** (enabled only while a lock is held)
@@ -172,6 +173,30 @@ version until it restarts.
   project's dependency, and a checkout, such as the one `scripts/serve-loop.ps1` keeps current with git.
 
 It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
+
+## Versions
+
+Every answer of the server carries `X-Winrpc-Version` (its winrpc version) and `X-Winrpc-Protocol` (a number,
+raised whenever what goes between server and client changes incompatibly; now `1`). `/health` and `/version`
+say both too. The CLI and the tray send the same two headers for themselves; the server answers every client as
+before, whatever they say.
+
+When a client command (`winrpc lock`, `winrpc ahk-repl`) gets an answer from a server older than itself, or on
+another protocol, it says so once on stderr, before the answer, with the side to update:
+
+```
+The winrpc server at http://winbox:12371 runs winrpc 0.2.0, older than this client (0.3.0). Update the server: `winrpc upgrade` on that machine, then restart `winrpc serve`.
+```
+
+- A server that says neither (winrpc 0.1.0) gets no notice: everything works as before.
+- A copy run from a checkout gives its package.json version with `+checkout` added (`0.1.0+checkout`). That
+  version is not raised between releases, so a checkout's server is shown as it is, but never called older; only
+  another protocol is named.
+- A newer server on the same protocol gets no notice; a newer protocol asks for this client to be updated.
+- The [tray](#system-tray)'s status line shows the server's version.
+
+It follows [rustify's peer levels](https://github.com/snomiao/rustify/blob/main/docs/updates.md#peer-levels) (P1, and
+P2 in the tray). winrpc joins no hub or rooms, so there is no minimum version to enforce (P3).
 
 ## Environment Variables
 

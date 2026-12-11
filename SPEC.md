@@ -49,13 +49,17 @@ Invalid/missing token → `401 Unauthorized` with
 
 Base URL: `http://<host>:<port>`.
 
+Every response carries `X-Winrpc-Version` (the winrpc version, `+checkout` added when the server runs
+from a checkout) and `X-Winrpc-Protocol` (the protocol number, now `1`). Clients send the same two
+headers for themselves; the server does not act on them (README "Versions").
+
 ### `GET /health`
 
-Unauthenticated. Returns `{ ok: true, uptime, pid }`.
+Unauthenticated. Returns `{ ok: true, uptime, pid, version, protocol }`.
 
 ### `GET /version`
 
-Returns package version.
+Returns `{ commit, platform, node, version, protocol }`.
 
 ### `GET /lock` / `POST /lock/force-unlock`
 

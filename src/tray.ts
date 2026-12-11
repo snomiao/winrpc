@@ -20,6 +20,7 @@ import SysTray from "systray2";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { watch } from "../updates.mjs";
+import { clientHeaders, isOlder, ownVersion, plainVersion } from "./peer";
 
 // 16x16 blue rounded square, white "W" (base64 PNG) — server reachable
 const ICON_OK =
@@ -71,12 +72,14 @@ function readToken(): string | null {
 }
 
 const TOKEN = readToken();
+/** This tray's winrpc version (src/peer.ts), sent with every request and compared with the server's. */
+const OWN = ownVersion();
 
 async function api<T>(path: string, method: "GET" | "POST" = "GET"): Promise<T | null> {
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
-      headers: TOKEN ? { authorization: `Bearer ${TOKEN}` } : {},
+      headers: { ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}), ...clientHeaders(OWN) },
       signal: AbortSignal.timeout(REQ_TIMEOUT),
     });
     if (!res.ok) return null;
@@ -112,17 +115,26 @@ function openUrl(url: string) {
   Bun.spawn(argv, { stdout: "ignore", stderr: "ignore" });
 }
 
-interface Health { ok: boolean; uptime: number; pid: number }
+interface Health { ok: boolean; uptime: number; pid: number; version?: unknown }
 interface Lock { locked: boolean; holder?: string; pid?: number; expiresIn?: number }
+
+/**
+ * The menu's status line: the server's version (winrpc 0.1.0 gives none), uptime and pid, and
+ * a mark when the server is older than this tray, e.g. after `winrpc upgrade` while the server still runs.
+ */
+export function statusLine(health: Health | null, own: string | null): string {
+  if (!health) return `winrpc :${PORT} — DOWN`;
+  const version = plainVersion(health.version);
+  const older = isOlder(version, own) ? `, older than this tray (${own})` : "";
+  return `winrpc${version ? ` ${version}` : ""} :${PORT} — up ${formatUptime(health.uptime)} (pid ${health.pid})${older}`;
+}
 
 async function buildMenu() {
   const health = await api<Health>("/health");
   // /lock needs the token; skip the call entirely when we have none.
   const lock = TOKEN && health ? await api<Lock>("/lock") : null;
 
-  const status = health
-    ? `winrpc :${PORT} — up ${formatUptime(health.uptime)} (pid ${health.pid})`
-    : `winrpc :${PORT} — DOWN`;
+  const status = statusLine(health, OWN);
 
   const lockLine = !health
     ? "UI lock: unknown"

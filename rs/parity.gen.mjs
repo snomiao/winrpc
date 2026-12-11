@@ -272,6 +272,73 @@ add("lock: FORCE_COLOR and a 200", ["lock", "--url", URL], { mock: ok(UNLOCKED),
 add("lock: FORCE_COLOR and a 410", ["lock", "--url", URL], { mock: lockAnswer({ status: 410, json: GONE }), env: { FORCE_COLOR: "1" }, back: "bun colours console.error under FORCE_COLOR", twice: true });
 notOk("lock: NO_COLOR and a 410", ["lock", "--url", URL], lockAnswer({ status: 410, json: GONE }), { env: { NO_COLOR: "1" } });
 
+// ═══════════════════════════ the server's version (src/peer.ts) ═══════════════════════════
+//
+// A winrpc server says its version and protocol in the headers of every
+// answer (X-Winrpc-Version, X-Winrpc-Protocol). The stand-in says them only
+// in these cases; everywhere else it answers as winrpc 0.1.0 does, without
+// them, and the client says nothing more. The client, run from this
+// checkout, is `<package.json's version>+checkout`, and every request log
+// shows the two headers it sends. A server older than the client, or on
+// another protocol, gets a notice through console.error before the answer,
+// which bun colours on a terminal: there (in the run with --tty
+// stdout,stderr) the binary hands it back after its GET, and the server is
+// asked twice. These cases compare which requests were made.
+const says = (version, protocol, reply = { status: 200, json: UNLOCKED }) => ({
+  ...reply,
+  headers: [...(reply.headers || []), ...(version === undefined ? [] : [["X-Winrpc-Version", version]]), ...(protocol === undefined ? [] : [["X-Winrpc-Protocol", protocol]])],
+});
+// The notice names the stand-in's address, which rs/parity/with-mock.mjs
+// puts back as MOCKHOST only in what goes through a pipe: on a terminal,
+// this rule does.
+const THE_ADDRESS = [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]];
+// `regular`: the output into regular files, as for the 423s above.
+const peer = (name, reply, { regular, ...o } = {}) =>
+  add(`peer: ${name}`, ["lock", "--url", URL], { mock: regular ? inFiles(lockAnswer(reply)) : lockAnswer(reply), twice: true, normalize: THE_ADDRESS, ...o });
+peer("a server newer than this client", says("999.0.0", "1"));
+peer("a server older than this client", says("0.0.1", "1"));
+peer("an older server that gives no protocol", says("0.0.1", undefined));
+peer("an older server, a prerelease", says("0.0.1-beta.2", "1"));
+peer("a server run from a checkout is not called older", says("0.0.1+checkout", "1"));
+peer("a server on an older protocol", says("0.0.1", "0"));
+peer("a server run from a checkout on an older protocol", says("0.0.1+checkout", "0"));
+peer("a server on a newer protocol", says("999.0.0", "2"));
+peer("a server on a newer protocol that gives no version", says(undefined, "2"));
+peer("a protocol with leading zeros", says("999.0.0", "0001"));
+peer("a protocol that is not a number", says("0.0.1", "one"));
+peer("a protocol of ten digits", says(undefined, "1234567890"));
+peer("a version that is not one", says("latest", "1"));
+peer("a version with a space", says("0.0.1 beta", "0"));
+peer("a version of 65 characters", says(`0.0.1-${"a".repeat(59)}`, "1"));
+peer("an empty version", says("", "1"));
+peer("the headers in lower case and padded", { raw: "HTTP/1.1 200 OK\r\nx-winrpc-version: \t0.0.1 \r\nx-winrpc-protocol:1\r\nContent-Length: 2\r\n\r\n{}" });
+peer("the version given twice", { raw: "HTTP/1.1 200 OK\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Protocol: 0\r\nContent-Length: 2\r\n\r\n{}" });
+peer("the protocol given twice", { raw: "HTTP/1.1 200 OK\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Protocol: 1\r\nX-Winrpc-Protocol: 1\r\nContent-Length: 2\r\n\r\n{}" });
+peer("a 410 from an older server", says("0.0.1", "1", { status: 410, json: GONE }));
+peer("a 401 from an older server", says("0.0.1", "1", UNAUTHORIZED));
+peer("a 423 from an older server", says("0.0.1", "1", { status: 423, json: HELD }), { regular: true });
+add("peer: the URL is named without its token, with its path", ["lock", "--url", `http://${FAKE}@MOCKHOST/winrpc/`], {
+  mock: { routes: { "GET /winrpc/lock": says("0.0.1", "1") } },
+  twice: true,
+  normalize: THE_ADDRESS,
+});
+peer("a token that is a word of the notice is masked in it", says("0.0.1", "0"), { env: { WINRPC_TOKEN: "protocol" } });
+peer("NO_COLOR and an older server", says("0.0.1", "1"), { env: { NO_COLOR: "1" } });
+// Where the notice decides who answers, an older protocol makes it: whether
+// a server is older by its version depends on the package the binary
+// belongs to, which is a stand-in of version 0.0.0 where the runner checks
+// who answers (--handback).
+peer("FORCE_COLOR and a server on an older protocol", says("0.0.1", "0"), { env: { FORCE_COLOR: "1" }, back: "bun colours console.error under FORCE_COLOR" });
+peer("a server on an older protocol, to a terminal", says("0.0.1", "0"), { tty: "stderr", skip: NO_TTY_ON_WINDOWS, back: "bun colours console.error on a terminal" });
+peer("a newer server to a terminal", says("999.0.0", "1"), { tty: "stderr", skip: NO_TTY_ON_WINDOWS });
+add("peer: ahk-repl says it once for three lines", ["ahk-repl", URL], {
+  mock: { routes: { "POST /ahk-eval": says("0.0.1", "1", { status: 200, json: { ok: true, stdout: "done", stderr: "", exitCode: 0 } }) } },
+  stdin: "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
+  back: "a request that changes something is sent by the JavaScript",
+  after: ["sort <ROOT>/requests.log"],
+  normalize: THE_ADDRESS,
+});
+
 // ═══════════════════════════ what a client says before it sends anything ═══════════════════════════
 
 add("lock: no URL", ["lock"]);
@@ -468,6 +535,11 @@ add("room: a refusal into a full pipe read late", ["lock"], { mock: late("stderr
 add("room: a refusal into a pipe read late", ["lock", "--url", "nope"], { mock: late("stderr") });
 add("room: a 410 of 70,000 bytes into a pipe read late", ["lock", "--url", URL], { mock: { ...lockAnswer({ status: 410, body: "<1*70000>" }), ...late("stderr") }, back: LINUX_LOSES, twice: true });
 add("room: a 410 into a pipe read late", ["lock", "--url", URL], { mock: { ...lockAnswer({ status: 410, json: GONE }), ...late("stderr") }, twice: true });
+add("room: the notice of an older server and a 410 into a pipe read late", ["lock", "--url", URL], {
+  mock: { ...lockAnswer(says("0.0.1", "1", { status: 410, json: GONE })), ...late("stderr") },
+  twice: true,
+  normalize: THE_ADDRESS,
+});
 add("room: a 423 into a pipe read late", ["lock", "--url", URL], { mock: { ...lockAnswer({ status: 423, json: HELD }), ...late("stderr") }, back: RAW_LOSES, twice: true });
 add("room: a 423 of 70,000 bytes into a pipe read late", ["lock", "--url", URL], { mock: { ...lockAnswer({ status: 423, json: { ...HELD, holder: "<2*70000>" } }), ...late("stderr") }, back: "process.stderr.write, then process.exit, loses what the pipe has no room for", twice: true });
 add("room: a 423 into a full pipe read late", ["lock", "--url", URL], { mock: { ...lockAnswer({ status: 423, json: HELD }), ...late("stderr", FULL) }, back: "process.stderr.write, then process.exit, loses what the pipe has no room for", twice: true });

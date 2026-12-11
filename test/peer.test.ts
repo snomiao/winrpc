@@ -1,12 +1,13 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
-// Versions between server and clients (README "Versions", src/peer.ts): what the server says, what the
-// clients send, and the notice, with old peers on either side. Old servers are stand-ins on 127.0.0.1 that
-// answer as winrpc 0.1.0 does (no version headers); an old client is a request without them. The binary's
-// side of `winrpc lock` is held to the same texts by the `peer: …` cases of rs/parity.json.
+// Versions between server and clients (README "Versions", src/peer.ts): what the server says, and only to a
+// caller with the token, what the clients send, and the notice, with old peers on either side. Old servers
+// are stand-ins on 127.0.0.1 that answer as winrpc 0.1.0 does (no version headers); an old client is a
+// request without them. The binary's side of `winrpc lock` is held to the same texts by the `peer: …` cases
+// of rs/parity.json.
 
 const dir = mkdtempSync(join(tmpdir(), "winrpc-peer-"));
 process.env.IM_UI_LOCK_PATH = join(dir, "im-ui.lock");
@@ -24,7 +25,7 @@ const version: string = JSON.parse(readFileSync(join(repo, "package.json"), "utf
 /** This checkout's version, as it gives it to a peer. */
 const own = `${version}+checkout`;
 
-const servers: { stop(force?: boolean): void }[] = [];
+const servers: { stop(force?: boolean): unknown }[] = [];
 afterAll(() => {
   for (const s of servers) s.stop(true);
   rmSync(dir, { recursive: true, force: true });
@@ -93,20 +94,20 @@ describe("src/peer.ts", () => {
   });
 });
 
-describe("the server says its version", () => {
+describe("the server says its version, to a caller with the token only", () => {
   const app = makeApp();
   const call = (path: string, headers: Record<string, string> = {}) => app.handle(new Request(`http://local${path}`, { headers }));
   const auth = { authorization: `Bearer ${TOKEN}` };
   const says = (res: Response) => ({ version: res.headers.get("x-winrpc-version"), protocol: res.headers.get("x-winrpc-protocol") });
+  const NOTHING = { version: null, protocol: null };
 
-  test("/health, without the token: the version and protocol in its headers and in the JSON", async () => {
-    const res = await call("/health");
+  test("/health with the token: the version and protocol in its headers and in the JSON", async () => {
+    const res = await call("/health", auth);
     expect(res.status).toBe(200);
     expect(says(res)).toEqual({ version: own, protocol: String(PROTOCOL) });
     const body = await res.json();
-    expect(body).toMatchObject({ ok: true, version: own, protocol: PROTOCOL });
-    expect(typeof body.uptime).toBe("number");
-    expect(body.pid).toBe(process.pid);
+    expect(Object.keys(body)).toEqual(["ok", "uptime", "pid", "version", "protocol"]);
+    expect(body).toMatchObject({ ok: true, pid: process.pid, version: own, protocol: PROTOCOL });
   });
 
   test("/version too", async () => {
@@ -115,11 +116,25 @@ describe("the server says its version", () => {
     expect(await res.json()).toMatchObject({ platform: process.platform, version: own, protocol: PROTOCOL });
   });
 
-  test("a 401 carries the headers, and nothing else changes", async () => {
-    const res = await call("/lock");
-    expect(res.status).toBe(401);
-    expect(res.headers.get("www-authenticate")).toBe('Basic realm="winrpc"');
-    expect(says(res)).toEqual({ version: own, protocol: "1" });
+  test("an unauthenticated request gets no version, in its headers or its body: /health and the 401 as before", async () => {
+    const basic = (user: string) => `Basic ${Buffer.from(`${user}:`).toString("base64")}`;
+    for (const headers of [{}, { authorization: "Bearer wrong-token-0123456789" }, { authorization: basic("wrong-token-0123456789") }, clientHeaders("0.9.0")]) {
+      const health = await call("/health", headers);
+      expect(health.status).toBe(200);
+      expect(says(health)).toEqual(NOTHING);
+      const body = await health.json();
+      expect(Object.keys(body)).toEqual(["ok", "uptime", "pid"]);
+      expect(JSON.stringify(body)).not.toContain(own);
+      for (const path of ["/lock", "/version"]) {
+        const res = await call(path, headers);
+        expect(res.status).toBe(401);
+        expect(says(res)).toEqual(NOTHING);
+        expect(res.headers.get("www-authenticate")).toBe('Basic realm="winrpc"');
+        expect(await res.text()).toBe("Unauthorized — include access token in URL: http://<token>@host:port");
+      }
+    }
+    // The token as Basic, as a browser sends http://<token>@host: authenticated.
+    expect(says(await call("/health", { authorization: basic(TOKEN) }))).toEqual({ version: own, protocol: "1" });
   });
 
   test("an old client (no version headers) and a new one get the same answer", async () => {
@@ -187,6 +202,45 @@ describe("the client compares", () => {
     servers.push(server);
     const r = await winrpc(["lock", "--url", `http://${TOKEN}@127.0.0.1:${server.server!.port}`]);
     expect(r).toEqual({ stdout: `${JSON.stringify(UNLOCKED, null, 2)}\n`, stderr: "", code: 0 });
+  });
+
+  /**
+   * A real winrpc server of an older version: the package as it ships, inside a node_modules (so not a
+   * checkout) at `version`, with this checkout's node_modules, in a process of its own.
+   */
+  async function olderServer(version: string) {
+    const root = join(mkdtempSync(join(dir, "older-")), "node_modules", "winrpc");
+    mkdirSync(root, { recursive: true });
+    cpSync(join(repo, "updates.mjs"), join(root, "updates.mjs"));
+    cpSync(join(repo, "src"), join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "package.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(repo, "package.json"), "utf8")), version }));
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "junction");
+    const start = `const { makeApp } = await import(${JSON.stringify(join(root, "src", "server.ts"))}); console.log(makeApp().listen({ hostname: "127.0.0.1", port: 0 }).server.port);`;
+    const proc = Bun.spawn([process.execPath, "-e", start], {
+      cwd: mkdtempSync(join(dir, "cwd-")),
+      env: { ...process.env, WINRPC_TOKEN: TOKEN, IM_UI_LOCK_PATH: join(dir, "older.lock"), WINRPC_UPDATES: "off" } as Record<string, string>,
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    servers.push({ stop: () => proc.kill() });
+    const { value } = await proc.stdout.getReader().read();
+    return `127.0.0.1:${Number(new TextDecoder().decode(value).trim())}`;
+  }
+
+  test("against a real older server: the notice through the token; without it, the 401 as before and no notice", async () => {
+    const at = await olderServer("0.0.1");
+    const authed = await winrpc(["lock", "--url", `http://${TOKEN}@${at}`]);
+    expect(authed).toEqual({
+      stdout: `${JSON.stringify(UNLOCKED, null, 2)}\n`,
+      stderr: `The winrpc server at http://${at} runs winrpc 0.0.1, older than this client (${own}). ${UPGRADE_THERE}\n`,
+      code: 0,
+    });
+    const anonymous = await winrpc(["lock", "--url", `http://${at}`]);
+    expect(anonymous).toEqual({
+      stdout: "",
+      stderr: "HTTP 401 Unauthorized on /lock\nUnauthorized — include access token in URL: http://***@host:port\n",
+      code: 1,
+    });
   });
 
   test("against an older server: says so before the answer, and how to update it", async () => {

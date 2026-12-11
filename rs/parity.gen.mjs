@@ -275,9 +275,10 @@ notOk("lock: NO_COLOR and a 410", ["lock", "--url", URL], lockAnswer({ status: 4
 // ═══════════════════════════ the server's version (src/peer.ts) ═══════════════════════════
 //
 // A winrpc server says its version and protocol in the headers of every
-// answer (X-Winrpc-Version, X-Winrpc-Protocol). The stand-in says them only
-// in these cases; everywhere else it answers as winrpc 0.1.0 does, without
-// them, and the client says nothing more. The client, run from this
+// answer to a request with its token (X-Winrpc-Version, X-Winrpc-Protocol).
+// The stand-in says them only in these cases; everywhere else it answers as
+// winrpc 0.1.0 does, or as any winrpc does to a request without the token,
+// without them, and the client says nothing more. The client, run from this
 // checkout, is `<package.json's version>+checkout`, and every request log
 // shows the two headers it sends. A server older than the client, or on
 // another protocol, gets a notice through console.error before the answer,
@@ -315,7 +316,7 @@ peer("the headers in lower case and padded", { raw: "HTTP/1.1 200 OK\r\nx-winrpc
 peer("the version given twice", { raw: "HTTP/1.1 200 OK\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Protocol: 0\r\nContent-Length: 2\r\n\r\n{}" });
 peer("the protocol given twice", { raw: "HTTP/1.1 200 OK\r\nX-Winrpc-Version: 0.0.1\r\nX-Winrpc-Protocol: 1\r\nX-Winrpc-Protocol: 1\r\nContent-Length: 2\r\n\r\n{}" });
 peer("a 410 from an older server", says("0.0.1", "1", { status: 410, json: GONE }));
-peer("a 401 from an older server", says("0.0.1", "1", UNAUTHORIZED));
+peer("the headers on a 401 are read as on any answer (winrpc sends none there)", says("0.0.1", "1", UNAUTHORIZED));
 peer("a 423 from an older server", says("0.0.1", "1", { status: 423, json: HELD }), { regular: true });
 add("peer: the URL is named without its token, with its path", ["lock", "--url", `http://${FAKE}@MOCKHOST/winrpc/`], {
   mock: { routes: { "GET /winrpc/lock": says("0.0.1", "1") } },

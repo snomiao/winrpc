@@ -2,7 +2,7 @@
  * win-automation-server — generic Windows UI automation HTTP server.
  *
  * Endpoints:
- *   GET  /health              — uptime check, winrpc version and protocol
+ *   GET  /health              — uptime check (+ winrpc version and protocol, to a request with the token)
  *   GET  /version             — git commit + platform, winrpc version and protocol
  *   GET  /lock                — current UI lock state (+ the active lease: owner, expires_at; never its id)
  *   POST /lock/acquire        — take a UI lease {owner, ttl_ms?, label?, wait_ms?} → {lease, expires_at} | 423
@@ -21,7 +21,9 @@
  * A lease (lease.ts) holds that lock across requests: the holder sends `X-Winrpc-Lease: <id>`;
  * guarded endpoints (WINRPC_LEASE_GUARDS) answer 423 {holder, expires_at} to everyone else.
  *
- * Every answer carries X-Winrpc-Version and X-Winrpc-Protocol (src/peer.ts).
+ * Every answer to a request that passed the token check carries X-Winrpc-Version and X-Winrpc-Protocol
+ * (src/peer.ts). A request without the token, a 401 and an unauthenticated /health get neither: the
+ * version would help anyone fingerprint a vulnerable build.
  */
 
 import { AsyncLocalStorage } from "async_hooks";
@@ -36,7 +38,10 @@ import { checkAuth } from "./auth";
 import { redactSecrets } from "./redact";
 import { ownVersion, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER } from "./peer";
 
-/** This server's winrpc version (src/peer.ts): in the headers of every answer, and in /health and /version. */
+/**
+ * This server's winrpc version (src/peer.ts), for a caller that sent the token: in the headers of every
+ * answer, and in /health and /version.
+ */
 const VERSION = ownVersion();
 
 // ── In-process UI serialization queue ────────────────────────────────────────
@@ -132,15 +137,20 @@ export function makeApp() {
       return Response.json({ ok: false, stdout: "", stderr: msg, exitCode: 1 }, { status: 500 });
     })
     .onRequest(({ request, set }) => {
-      // Every answer, a 401 too, says which winrpc this is; a client compares it with its own (src/peer.ts).
+      const err = checkAuth(request.headers.get("authorization"));
+      // /health is unauthenticated (for uptime checks without token)
+      if (err && new URL(request.url).pathname !== "/health") throw err;
+      // Only a caller that sent the token learns which winrpc this is; a client compares it with its own
+      // (src/peer.ts). Anyone else gets no version to fingerprint a vulnerable build with.
+      if (err) return;
       if (VERSION) set.headers[VERSION_HEADER] = VERSION;
       set.headers[PROTOCOL_HEADER] = String(PROTOCOL);
-      // /health is unauthenticated (for uptime checks without token)
-      if (new URL(request.url).pathname === "/health") return;
-      const err = checkAuth(request.headers.get("authorization"));
-      if (err) throw err;
     })
-    .get("/health", () => ({ ok: true, uptime: process.uptime(), pid: process.pid, version: VERSION, protocol: PROTOCOL }))
+    .get("/health", ({ request }) => {
+      const health = { ok: true, uptime: process.uptime(), pid: process.pid };
+      // The version and protocol only for a caller that sent the token, as in the headers above.
+      return checkAuth(request.headers.get("authorization")) ? health : { ...health, version: VERSION, protocol: PROTOCOL };
+    })
     .get("/version", async () => {
       const rev = await Bun.spawn(["git", "rev-parse", "--short", "HEAD"], { stdout: "pipe" });
       const commit = (await new Response(rev.stdout).text()).trim();

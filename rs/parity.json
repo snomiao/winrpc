@@ -2534,7 +2534,7 @@
       ]
     },
     {
-      "name": "peer: a 401 from an older server",
+      "name": "peer: the headers on a 401 are read as on any answer (winrpc sends none there)",
       "args": [
         "lock",
         "--url",

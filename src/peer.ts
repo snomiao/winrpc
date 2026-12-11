@@ -2,8 +2,10 @@
  * Versions between a winrpc server and its clients (rustify's docs/updates.md, "Peer levels": P1, and P2 in
  * the tray). The Rust side of the client is rs/src/peer.rs, held to the same texts by the parity cases.
  *
- * - Every answer of the server carries `X-Winrpc-Version` (its winrpc version) and `X-Winrpc-Protocol`
- *   (PROTOCOL); GET /health and GET /version say both too.
+ * - Every answer of the server to a request that passed the token check carries `X-Winrpc-Version` (its
+ *   winrpc version) and `X-Winrpc-Protocol` (PROTOCOL); GET /health and GET /version say both to such a
+ *   request too. Anyone without the token, a 401 included, gets neither: the version would help them
+ *   fingerprint a vulnerable build.
  * - Every request of a client (the CLI, the tray) carries the same two headers for itself. The server
  *   answers it as before, whatever they say.
  * - A client that gets an answer from a server older than itself, or on another protocol, says once on

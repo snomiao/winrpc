@@ -88,6 +88,7 @@ fn winrpc(args: &[&str], root: &Path, cache: &Path, registry: &str) -> Command {
     for name in [
         "CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NODE_ENV",
         "NO_UPDATE_NOTIFIER", "WINRPC_UPDATES", "WINRPC_NO_UPDATE_NOTIFIER", "WINRPC_NO_NATIVE", "WINRPC_URL", "WINRPC_TOKEN",
+        "SUDO_USER",
     ] {
         command.env_remove(name);
     }
@@ -98,8 +99,23 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).replace("\r\n", "\n")
 }
 
+/// The state files in `cache`, of any copy (`update-check-<copy id>.txt`).
+fn state_files(cache: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(cache.join("winrpc")) else { return Vec::new() };
+    entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with("update-check")))
+        .collect()
+}
+
+/// The state a test's one copy left: each test has a cache of its own.
 fn state(cache: &Path) -> String {
-    std::fs::read_to_string(cache.join("winrpc").join("update-check.txt")).unwrap_or_default()
+    state_files(cache)
+        .iter()
+        .find(|path| path.extension().is_some_and(|ext| ext == "txt"))
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .unwrap_or_default()
 }
 
 fn wait_for(what: &str, ok: impl Fn() -> bool) {
@@ -246,12 +262,22 @@ fn upgrade_installs_with_the_package_manager_that_installed_it() {
 
 #[test]
 fn in_ci_nothing_is_checked_or_written() {
-    let dir = temp_dir("ci");
+    nothing_is_checked_or_written("ci", ("CI", "true"));
+}
+
+#[test]
+fn under_sudo_nothing_is_checked_or_written() {
+    nothing_is_checked_or_written("sudo", ("SUDO_USER", "someone"));
+}
+
+/// A native command from a global install, with `switch` set: no check, no state file of any copy.
+fn nothing_is_checked_or_written(name: &str, switch: (&str, &str)) {
+    let dir = temp_dir(name);
     let cache = dir.join("cache");
     let root = bun_global_install(&dir);
-    let out = winrpc(&["lock"], &root, &cache, &registry()).env("CI", "true").output().expect("the binary runs");
+    let out = winrpc(&["lock"], &root, &cache, &registry()).env(switch.0, switch.1).output().expect("the binary runs");
     assert!(!text(&out.stderr).contains("9.9.9"), "{}", text(&out.stderr));
     std::thread::sleep(Duration::from_secs(1));
-    assert!(!cache.join("winrpc").exists(), "a state file in CI: {}", state(&cache));
+    assert!(state_files(&cache).is_empty(), "with {}={}: {:?}", switch.0, switch.1, state_files(&cache));
     let _ = std::fs::remove_dir_all(&dir);
 }

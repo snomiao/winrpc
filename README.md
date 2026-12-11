@@ -167,9 +167,12 @@ version until it restarts.
 - `WINRPC_UPDATES=off|notify|auto` picks what happens. The default is `notify`. `auto` also installs the
   update in the background, and it runs from the next start.
 - `WINRPC_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it all off.
-- It is off in CI, and when `NODE_ENV=test`.
+- It is off in CI, under sudo, and when `NODE_ENV=test`.
 - A copy that isn't a global install gets no notice, and `upgrade` leaves it alone. That covers npx, bunx, a
   project's dependency, and a checkout, such as the one `scripts/serve-loop.ps1` keeps current with git.
+- The background check and any install run in winrpc's cache directory, with only the variables they need
+  (paths, npm, bun and pnpm settings, proxies). A project's `.env` and your tokens, `WINRPC_TOKEN`
+  included, never reach them.
 
 It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 

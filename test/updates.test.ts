@@ -1,8 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import {
+  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { delimiter, join } from "path";
 import { tooltipFor } from "../src/tray";
+import { stateFile } from "../updates.mjs";
 
 // Updates (README "Updates") of the JavaScript, against a registry of our own on 127.0.0.1 that knows a
 // newer winrpc, 9.9.9. A global install is laid out in a temporary directory as bun lays one out;
@@ -54,7 +57,7 @@ function userEnv(cache: string, extra: Record<string, string> = {}): Record<stri
   };
   for (const name of [
     "CI", "CONTINUOUS_INTEGRATION", "GITHUB_ACTIONS", "GITLAB_CI", "BUILDKITE", "TF_BUILD", "JENKINS_URL", "NODE_ENV",
-    "NO_UPDATE_NOTIFIER", "WINRPC_UPDATES", "WINRPC_NO_UPDATE_NOTIFIER", "WINRPC_URL", "WINRPC_TOKEN",
+    "NO_UPDATE_NOTIFIER", "WINRPC_UPDATES", "WINRPC_NO_UPDATE_NOTIFIER", "WINRPC_URL", "WINRPC_TOKEN", "SUDO_USER",
   ]) {
     delete env[name];
   }
@@ -71,11 +74,21 @@ async function run(args: string[], env: Record<string, string>) {
   return { stdout, stderr, code };
 }
 
-const state = (cache: string) => {
+/** The state of the copy at `root`: each copy keeps its own. */
+const state = (cache: string, root: string) => {
   try {
-    return readFileSync(join(cache, "winrpc", "update-check.txt"), "utf8");
+    return readFileSync(stateFile("winrpc", { XDG_CACHE_HOME: cache, LOCALAPPDATA: cache }, process.platform, root), "utf8");
   } catch {
     return "";
+  }
+};
+
+/** Every state file in `cache`, of any copy. */
+const stateFiles = (cache: string) => {
+  try {
+    return readdirSync(join(cache, "winrpc")).filter((name) => name.startsWith("update-check"));
+  } catch {
+    return [];
   }
 };
 
@@ -152,17 +165,20 @@ describe("the check a command starts", () => {
     const cache = tmp("winrpc-cache-");
     const r = await run([join(installed, "src", "index.ts"), "--help"], userEnv(cache));
     expect(r.code).toBe(0);
-    await waitFor("the background check", () => state(cache).includes("latest=9.9.9"));
-    expect(state(cache)).toContain("command=bun add -g winrpc@latest");
+    await waitFor("the background check", () => state(cache, installed).includes("latest=9.9.9"));
+    expect(state(cache, installed)).toContain("command=bun add -g winrpc@latest");
   });
 
-  test("is off in CI: no state file, nothing printed", async () => {
+  test.each([
+    ["in CI", { CI: "true" }],
+    ["under sudo", { SUDO_USER: "someone" }],
+  ])("is off %s: no state file, nothing printed", async (_, extra) => {
     const cache = tmp("winrpc-cache-");
-    const r = await run([join(installed, "src", "index.ts"), "--help"], userEnv(cache, { CI: "true" }));
+    const r = await run([join(installed, "src", "index.ts"), "--help"], userEnv(cache, extra));
     expect(r.code).toBe(0);
     expect(r.stderr).toBe("");
     await Bun.sleep(1000);
-    expect(existsSync(join(cache, "winrpc"))).toBe(false);
+    expect(stateFiles(cache)).toEqual([]);
   });
 });
 

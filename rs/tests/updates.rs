@@ -57,8 +57,13 @@ fn registry() -> String {
 }
 
 /// An empty directory of the test's own.
+///
+/// It is under the target directory, not the system's temporary one: on
+/// Windows that can be a short (8.3) path, such as GitHub's
+/// `C:\Users\RUNNER~1\…`, which the binary and updates.mjs do not name a
+/// copy alike by, and a package installed there is not what this tests.
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("winrpc-updates-{}-{name}", std::process::id()));
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("winrpc-updates-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("a temporary directory");
     dir
@@ -109,19 +114,21 @@ fn state_files(cache: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The state a test's one copy left: each test has a cache of its own.
+/// The state a test's one copy left (each test has a cache of its own): all
+/// of its state files, should there be more than one.
 fn state(cache: &Path) -> String {
     state_files(cache)
         .iter()
-        .find(|path| path.extension().is_some_and(|ext| ext == "txt"))
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .unwrap_or_default()
+        .filter(|path| path.extension().is_some_and(|ext| ext == "txt"))
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
-fn wait_for(what: &str, ok: impl Fn() -> bool) {
+fn wait_for(what: &str, ok: impl Fn() -> bool, seen: impl Fn() -> String) {
     let end = Instant::now() + Duration::from_secs(20);
     while !ok() {
-        assert!(Instant::now() < end, "timed out waiting for {what}");
+        assert!(Instant::now() < end, "timed out waiting for {what}; {}", seen());
         std::thread::sleep(Duration::from_millis(100));
     }
 }
@@ -175,8 +182,14 @@ fn a_command_starts_the_check_in_the_background() {
     // `lock` without a URL: the binary says so itself, and sends nothing.
     let out = winrpc(&["lock"], &root, &cache, &registry()).output().expect("the binary runs");
     assert!(!text(&out.stderr).contains("9.9.9"), "no notice off a terminal: {}", text(&out.stderr));
-    wait_for("the background check", || state(&cache).contains("latest=9.9.9"));
+    wait_for("the background check", || state(&cache).contains("latest=9.9.9"), || {
+        format!("state files: {:?}, state: {}", state_files(&cache), state(&cache))
+    });
     assert!(state(&cache).contains("command=bun add -g winrpc@latest"), "{}", state(&cache));
+    // The binary (which marked the check as started) and updates.mjs (which
+    // made it) keep the state of this copy in one file.
+    let txt = |path: &PathBuf| path.extension().is_some_and(|ext| ext == "txt");
+    assert_eq!(state_files(&cache).iter().filter(|path| txt(path)).count(), 1, "{:?}", state_files(&cache));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

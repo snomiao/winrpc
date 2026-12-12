@@ -3,6 +3,7 @@ name = "winrpc"
 version = "0.0.0"
 edition = "2021"
 description = "Windows desktop automation RPC server — AHK v2 eval, PowerShell execution, screenshot, and cross-process UI lock."
+license = "MIT"
 
 [[bin]]
 name = "winrpc"

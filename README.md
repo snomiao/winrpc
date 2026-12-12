@@ -11,7 +11,7 @@ Windows desktop automation RPC server. Exposes AHK v2 script execution, PowerShe
 | `POST` | `/ahk-eval` | Execute AHK v2 script (body = script text; `?gui=1` for GUI mode) |
 | `POST` | `/run-template` | Execute named AHK template (`{name, vars?, gui?, timeout?}`) |
 | `POST` | `/shell` | Execute PowerShell inline (body = command text, 60s timeout) |
-| `POST` | `/screenshot` | Screenshot → PNG bytes. Full screen, or a window via `?window=<title>` / `?process=<name>` (`&foreground=0` to skip focus). A window capture brings it to the front, so under a lease it is guarded (`screenshot-window`); a full-screen capture is not |
+| `POST` | `/screenshot` | Screenshot → PNG bytes. Full screen, or a window via `?window=<title>` / `?process=<name>`. Use `&foreground=0` to leave focus alone and fail if the window is minimized. Window captures are lease-guarded (`screenshot-window`) |
 | `GET` | `/lock` | Current cross-process UI lock state, plus the active lease (owner, expiry; never its id) |
 | `POST` | `/lock/acquire` | Take a UI lease `{owner, ttl_ms?, label?, wait_ms?}` → `{lease, expires_at}`, or `423` |
 | `POST` | `/lock/renew` | Extend it `{lease, ttl_ms?}` (capped) → `{expires_at}`, or `410` |
@@ -111,6 +111,16 @@ cd C:\Users\$env:USERNAME\ws\winrpc\tree\main
 bun install
 bun src/index.ts
 ```
+
+The Windows Rust binary uses a hidden, persistent capture worker. For
+`bun src/index.ts` from a checkout, build it first with
+`cargo build --release --locked --manifest-path rs/Cargo.toml`. The server
+uses PowerShell capture when the worker is unavailable.
+
+Desktop capture uses native `BitBlt` and Rust PNG encoding by default. Set
+`WINRPC_CAPTURE_WGC=1` to use Windows Graphics Capture for windows. Windows
+can show a capture border while the session is active, including for up to
+three seconds after the last request.
 
 Default port: `12371`. Override with `PORT` env.
 

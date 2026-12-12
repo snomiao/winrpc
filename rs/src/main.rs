@@ -33,6 +33,8 @@ mod room;
 // winrpc's JavaScript's job, so it is not used here.
 #[allow(dead_code)]
 mod update_check;
+#[cfg(windows)]
+mod screenshot;
 mod url;
 #[cfg(test)]
 mod vectors;
@@ -72,6 +74,15 @@ fn updates_config() -> update_check::Config<'static> {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "__capture-worker") {
+        if let Err(error) = screenshot::run() {
+            eprintln!("Capture worker: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
     // A check for a newer winrpc at most once a day, in the background, and
@@ -92,6 +103,12 @@ fn main() {
         }
     }
     drop(args);
+    #[cfg(windows)]
+    if native() && std::env::var_os("WINRPC_CAPTURE_EXE").is_none() {
+        if let Ok(exe) = std::env::current_exe() {
+            std::env::set_var("WINRPC_CAPTURE_EXE", exe);
+        }
+    }
     js_fallback::run(JS_ENTRY)
 }
 

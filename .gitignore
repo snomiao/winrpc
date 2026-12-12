@@ -5,3 +5,7 @@ bun.lockb
 *.lock
 tmp/
 C:/tmp/
+
+# Local TLS credentials
+*.crt
+*.key

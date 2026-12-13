@@ -9,3 +9,8 @@ C:/tmp/
 # Local TLS credentials
 *.crt
 *.key
+
+# Machine-specific launchers and editor settings
+/register-winrpc.ps1
+/winrpc-start.cmd
+/.claude/settings.local.json

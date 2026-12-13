@@ -107,7 +107,7 @@ the same name wins):
 ```powershell
 # Convention: clone to C:\Users\<user>\ws\winrpc\
 git clone https://github.com/snomiao/winrpc C:\Users\$env:USERNAME\ws\winrpc
-cd C:\Users\$env:USERNAME\ws\winrpc\tree\main
+cd C:\Users\$env:USERNAME\ws\winrpc
 bun install
 bun src/index.ts
 ```
@@ -123,6 +123,17 @@ can show a capture border while the session is active, including for up to
 three seconds after the last request.
 
 Default port: `12371`. Override with `PORT` env.
+
+For automatic startup at logon, run the following from the repository root
+in an elevated PowerShell session. The task runs with elevated privileges and
+updates from `origin/main` automatically. It resets its checkout to that branch
+on every restart, discarding tracked edits. Keep `WINRPC_DIR` pointed at a
+dedicated checkout (default `C:\tmp\winrpc`). The task uses port `12376`
+by default. Set `WINRPC_PORT` to override it.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-schtask.ps1
+```
 
 ## System Tray
 
@@ -143,7 +154,7 @@ Menu:
 - **Quit Tray** — closes the icon only; the server keeps running
 
 The tray is a client: it never starts or supervises the server (that is the
-scheduled task, see `register-winrpc.ps1` / `scripts/install-schtask.ps1`), so it
+scheduled task, see `scripts/install-schtask.ps1`), so it
 can be started and quit freely. It reads `WINRPC_TOKEN` from the environment or
 `.env.local` and never generates one — a tray started before the server can't
 mint a token the server won't have.

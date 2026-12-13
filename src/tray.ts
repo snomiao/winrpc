@@ -10,7 +10,7 @@
  * windowless service needs no icon files on disk.
  *
  * Status source differs: winrpc is not managed by pm2 (it runs as a scheduled
- * task, see register-winrpc.ps1 / scripts/install-schtask.ps1), so health comes
+ * task, see scripts/install-schtask.ps1), so health comes
  * from its own unauthenticated `GET /health` endpoint.
  *
  * Run:          bun src/tray.ts      (or `winrpc tray`)

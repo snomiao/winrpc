@@ -18,11 +18,9 @@
 //! `en` or `en_<anything>` (y18n then reads en.json, or no file at all), or
 //! none is set (yargs takes en_US).
 
-use std::path::{Path, PathBuf};
-
 use crate::client::Out;
 use crate::js;
-use crate::json::{self, Fail, Json};
+use crate::json::{self, Json};
 use crate::machine::{Env, Machine};
 use crate::{Answer, HandBack};
 
@@ -118,73 +116,19 @@ pub fn usage(page: &str, message: &str, machine: &Machine) -> Result<Answer, Han
     Ok(out.exit(1))
 }
 
-/// `--version`: the version of the first package.json in or above the
-/// directory that holds the node_modules yargs itself was loaded from (its
-/// `kPkgUp`). For an installed winrpc with its dependencies inside it that is
-/// winrpc's own; with yargs beside winrpc, as bun and npm install a global
-/// package, it is that of the directory around both, which has none, and
-/// yargs says `unknown`.
-///
-/// A package whose yargs is nowhere gives its own version: the JavaScript
-/// could not start at all.
+/// `--version`: that of the package, from its package.json. One that gives
+/// none, or that cannot be read, is for the JavaScript to answer.
 pub fn version(machine: &Machine) -> Result<Answer, HandBack> {
     let root = crate::js_fallback::package_root().ok_or(HandBack)?;
-    let version = match yargs_directory(&root)? {
-        Some(yargs) => {
-            let text = yargs.to_str().ok_or(HandBack)?;
-            let above = &text[..text.rfind("node_modules").ok_or(HandBack)?];
-            // yargs takes a directory with a dot in its name for a file, and
-            // starts beside it.
-            let above = Path::new(above);
-            let start = if above.extension().is_some() { above.parent().ok_or(HandBack)? } else { above };
-            version_above(start)?
-        }
-        None => version_in(&root.join("package.json"))?,
+    let text = std::fs::read_to_string(root.join("package.json")).map_err(|_| HandBack)?;
+    let package = json::parse_js(&text).map_err(|_| HandBack)?;
+    let version = match package.get("version") {
+        Some(Json::Str(version)) if !version.is_empty() => version,
+        _ => return Err(HandBack),
     };
     let mut out = Out::new(machine)?;
-    out.log(&version.unwrap_or_else(|| "unknown".into()));
+    out.log(version);
     Ok(out.exit(0))
-}
-
-/// Where bun loads yargs from for src/index.ts, links resolved.
-fn yargs_directory(root: &Path) -> Result<Option<PathBuf>, HandBack> {
-    // bun resolves links in the path of the program it starts, too.
-    let real = std::fs::canonicalize(root).map_err(|_| HandBack)?;
-    for directory in real.join("src").ancestors() {
-        if directory.file_name().is_some_and(|name| name == "node_modules") {
-            continue;
-        }
-        let found = directory.join("node_modules").join("yargs");
-        if found.join("package.json").is_file() {
-            return std::fs::canonicalize(found).map(Some).map_err(|_| HandBack);
-        }
-    }
-    Ok(None)
-}
-
-fn version_above(directory: &Path) -> Result<Option<String>, HandBack> {
-    for directory in directory.ancestors() {
-        let file = directory.join("package.json");
-        if std::fs::symlink_metadata(&file).is_ok() {
-            return version_in(&file);
-        }
-    }
-    Ok(None)
-}
-
-/// `JSON.parse(readFileSync(file, "utf8")).version || "unknown"`, where
-/// `None` is unknown; and unknown too when that throws.
-fn version_in(file: &Path) -> Result<Option<String>, HandBack> {
-    let text = String::from_utf8(std::fs::read(file).map_err(|_| HandBack)?).map_err(|_| HandBack)?;
-    match json::parse_js(&text) {
-        Ok(package) => match package.get("version") {
-            None | Some(Json::Null) => Ok(None),
-            Some(Json::Str(version)) => Ok(Some(version.clone()).filter(|version| !version.is_empty())),
-            Some(_) => Err(HandBack),
-        },
-        Err(Fail::Invalid) => Ok(None),
-        Err(Fail::Unsure) => Err(HandBack),
-    }
 }
 
 #[cfg(test)]

@@ -141,11 +141,12 @@ for (const [what, args] of [
 ]) {
   add(`help: ${what}`, args);
 }
-// `lock --version` answers as `--version` does; which package.json yargs
-// takes it from is in rs/src/help.rs.
+// `lock --version` answers as `--version` does.
 for (const args of [["lock", "--version"], ["serve", "--version", "--port", "x"], ["--version", "help"], ["--version", "--bogus"], ["lock", "--no-version"], ["lock", "--no-help"], ["--help=false", "lock"]]) {
   add(`help: ${args.join(" ")}`, args, { env: { WINRPC_URL: "nope" }, stdin: "" });
 }
+// Installed globally, its dependencies lie beside the package, not in it.
+add("help: --version of a global install", ["--version"], { mock: { global: true } });
 add("help: --version, a token that is the version", ["--version"], { env: { WINRPC_TOKEN: "12345678" } });
 
 // ═══════════════════════════ what bun does before the program ═══════════════════════════

@@ -28,6 +28,7 @@ Windows desktop automation RPC server. Exposes AHK v2 script execution, PowerShe
 | `winrpc lock [--url …]` | `GET /lock`: lock state and lease |
 | `winrpc lock acquire --owner <who> [--label …] [--ttl s] [--wait s]` | Prints `{lease, expires_at}`; exits `75` if held |
 | `winrpc lock renew [lease] [--ttl s]` / `winrpc lock release [lease]` | lease from the argument or `$WINRPC_LEASE` |
+| `winrpc --version` | This copy's version, from its package.json |
 | `winrpc upgrade [--check] [--to <version>]` | Installs the latest version with the package manager that installed it (see [Updates](#updates)) |
 
 - URL from the argument / `--url`, else `$WINRPC_URL`; token from the URL username, else `$WINRPC_TOKEN`

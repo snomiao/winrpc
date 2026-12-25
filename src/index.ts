@@ -241,5 +241,7 @@ await yargs(hideBin(process.argv))
     },
   )
   .strict()
+  // yargs would look for a package.json around itself, and finds none in a global install.
+  .version(versionAt(packageRoot(import.meta.url, PKG) ?? "") ?? "unknown")
   .help()
   .parse();

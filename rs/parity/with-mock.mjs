@@ -29,6 +29,7 @@
 //     "stdin": "directory",            // optional: standard input is one
 //     "nofile": 256,                   // optional: the soft limit of open files
 //     "hangup": "stdout",              // optional, or "stderr": nobody reads it
+//     "global": true,                  // optional, see below
 //     "pipe": { "stream": "stdout", "fill": 0 } }  // optional
 //
 // The command's standard output and standard error are pipes of this
@@ -39,6 +40,12 @@
 // ended, or after 10 s for a command that waits for its reader: how bun
 // loses what a pipe has no room for (rs/src/room.rs), whatever the speed
 // of the machine. That runs the command through sh.
+//
+// With "global" the command runs from a copy of the package installed as bun
+// and npm install one globally: in a node_modules, with what it depends on
+// beside it and not inside it, below a package.json without a version (bun's
+// global directory has one), and with a version of its own, 7.8.9. In a
+// --handback run, which has a stand-in package, nothing is changed.
 //
 // A reply is answered every time its route is asked for (the binary may
 // hand a GET back to the JavaScript, which then asks again), and is one of
@@ -73,6 +80,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const [program, ...programArgs] = process.argv.slice(2);
 if (!program) {
@@ -84,6 +92,34 @@ const scenario = JSON.parse(process.env.WINRPC_PARITY_MOCK || "{}");
 const listen = scenario.listen || "127.0.0.1";
 const logFile = process.env.WINRPC_PARITY_LOG || path.join(process.env.TMPDIR || os.tmpdir(), "requests.log");
 const REASONS = { 200: "OK", 204: "No Content", 302: "Found", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 410: "Gone", 423: "Locked", 500: "Internal Server Error", 503: "Service Unavailable" };
+
+if (scenario.global) globalInstall();
+
+// The command from a global install of this repository's package (see "global").
+function globalInstall() {
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const entry = programArgs.findIndex((arg) => path.resolve(arg) === path.join(repo, "src", "index.ts"));
+  const rootEnv = process.env.WINRPC_PACKAGE_ROOT;
+  if (entry < 0 && !rootEnv) throw new Error("with-mock: neither src/index.ts nor WINRPC_PACKAGE_ROOT to install globally");
+  if (entry < 0 && path.resolve(rootEnv) !== repo) return;
+  const home = path.join(path.dirname(logFile), "global");
+  const modules = path.join(home, "node_modules");
+  const root = path.join(modules, "winrpc");
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(home, "package.json"), '{"dependencies": {"winrpc": "7.8.9"}}\n');
+  const manifest = JSON.parse(fs.readFileSync(path.join(repo, "package.json"), "utf8"));
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ ...manifest, version: "7.8.9" }));
+  fs.copyFileSync(path.join(repo, "updates.mjs"), path.join(root, "updates.mjs"));
+  fs.cpSync(path.join(repo, "src"), path.join(root, "src"), { recursive: true });
+  for (const name of fs.readdirSync(path.join(repo, "node_modules"))) {
+    const from = path.join(repo, "node_modules", name);
+    // yargs looks for a package.json from where it lies itself: a copy, no link.
+    if (name === "yargs") fs.cpSync(from, path.join(modules, name), { recursive: true });
+    else if (fs.statSync(from).isDirectory()) fs.symlinkSync(from, path.join(modules, name), "junction");
+  }
+  if (entry < 0) process.env.WINRPC_PACKAGE_ROOT = root;
+  else programArgs[entry] = path.join(root, "src", "index.ts");
+}
 
 const lines = [];
 

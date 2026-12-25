@@ -184,25 +184,29 @@ fn check(output: &Output, code: i32, stdout: &str, stderr: &str) {
 
 /// Keeps the processors busy until it is dropped, for one test at a time:
 /// the parity cases run beside these and have their time limits.
-struct Load(Arc<AtomicBool>, Vec<JoinHandle<()>>, MutexGuard<'static, ()>);
+struct Load {
+    over: Arc<AtomicBool>,
+    threads: Vec<JoinHandle<()>>,
+    _one: MutexGuard<'static, ()>,
+}
 
 static ONE_LOAD: Mutex<()> = Mutex::new(());
 
 impl Load {
     fn new() -> Load {
-        let one = ONE_LOAD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _one = ONE_LOAD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let over = Arc::new(AtomicBool::new(false));
         let threads = thread::available_parallelism().map_or(2, |n| n.get()).min(8);
         let spin = |over: Arc<AtomicBool>| move || while !over.load(Relaxed) { std::hint::spin_loop() };
         let threads = (0..threads).map(|_| thread::spawn(spin(over.clone()))).collect();
-        Load(over, threads, one)
+        Load { over, threads, _one }
     }
 }
 
 impl Drop for Load {
     fn drop(&mut self) {
-        self.0.store(true, Relaxed);
-        self.1.drain(..).for_each(|thread| thread.join().unwrap());
+        self.over.store(true, Relaxed);
+        self.threads.drain(..).for_each(|thread| thread.join().unwrap());
     }
 }
 

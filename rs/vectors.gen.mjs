@@ -7,7 +7,9 @@
 //   (`[text, href, username, password]`, or `[text, null]` when it throws);
 // - `redactUrl(text)` of src/redact.ts for those and for text around them;
 // - `knownSecrets(env)` of src/redact.ts for pairs of WINRPC_TOKEN and
-//   WINRPC_URL.
+//   WINRPC_URL;
+// - numbers (rs/src/js.rs): `String(Number(text))` and
+//   `String(parseInt(text))`.
 //
 //   bun rs/vectors.gen.mjs [--check]
 //
@@ -86,22 +88,34 @@ for (const token of tokens) for (const url of winrpcUrls) {
   secrets.push([token ?? null, url ?? null, knownSecrets(env).sort((a, b) => b.length - a.length)]);
 }
 
-const json = `${JSON.stringify({ bun: "recorded with bun; see rs/vectors.gen.mjs", urls, redact, secrets })}\n`;
+// Numbers: spellings, and powers of two and ten with their neighbours, where
+// the shortest digits are hard to get right.
+const numberTexts = new Set([
+  "", " ", "0", "-0", "+1", "-1", "1.", ".5", ".", "-.5", "1e3", "1E-3", "1e", "e1", "1_0", "1n", "0x10", "0X1f", "-0x10", "0b101", "0o17", "0x", "0xg", "010", "1e400",
+  "-1e400", "1e-400", "5e-324", "Infinity", "-Infinity", "+Infinity", "inf", "infinity", "NaN", "nan", "1 2", "\t1\n", "\u00a01\ufeff", "\u00851", "12abc", "- 1", "--1",
+  "123456789012345678901", "1234567890123456789012", "0.000001", "0.0000001", "1.5e300", "0x20000000000001", "0xffffffffffffffffff", "9007199254740993", "4.35", "0.1", "2.5",
+  "59000.5", "119873.25", "8080", "12371", "012371", "5e-7", "1e21", "1e20", "999999999999999999999", "123e-20",
+]);
+for (let e = -1074; e < 1024; e += 7) for (const x of [2 ** e, 2 ** e * 3, 2 ** e * (1 + Number.EPSILON)]) numberTexts.add(x.toExponential(20));
+for (let e = -320; e < 309; e += 3) for (const m of ["1", "9.5", "2.2250738585072014", "1.7976931348623157", "5.0000000000000005"]) numberTexts.add(`${m}e${e}`);
+const numbers = [...numberTexts].map((text) => [text, String(Number(text)), String(parseInt(text))]);
+
+const json = `${JSON.stringify({ bun: "recorded with bun; see rs/vectors.gen.mjs", urls, redact, secrets, numbers })}\n`;
 if (process.argv.includes("--check")) {
   const committed = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
   if (committed !== json) {
-    const was = committed ? JSON.parse(committed) : { urls: [], redact: [], secrets: [] };
+    const was = committed ? JSON.parse(committed) : { urls: [], redact: [], secrets: [], numbers: [] };
     const now = JSON.parse(json);
-    for (const key of ["urls", "redact", "secrets"]) {
-      const differ = now[key].filter((row, i) => JSON.stringify(row) !== JSON.stringify(was[key][i]));
+    for (const key of ["urls", "redact", "secrets", "numbers"]) {
+      const differ = now[key].filter((row, i) => JSON.stringify(row) !== JSON.stringify(was[key]?.[i]));
       for (const row of differ.slice(0, 5)) console.error(`  ${key}: bun ${Bun.version} gives ${JSON.stringify(row)}`);
     }
     console.error(`rs/src/testdata/vectors.json is not what bun ${Bun.version} records: run bun rs/vectors.gen.mjs and look at the difference`);
     process.exit(1);
   }
-  console.error(`rs/src/testdata/vectors.json: ${urls.length} URLs, ${redact.length} redactions, ${secrets.length} environments, as bun ${Bun.version} records them`);
+  console.error(`rs/src/testdata/vectors.json: ${urls.length} URLs, ${redact.length} redactions, ${secrets.length} environments, ${numbers.length} numbers, as bun ${Bun.version} records them`);
 } else {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, json);
-  console.error(`rs/src/testdata/vectors.json: ${urls.length} URLs, ${redact.length} redactions, ${secrets.length} environments`);
+  console.error(`rs/src/testdata/vectors.json: ${urls.length} URLs, ${redact.length} redactions, ${secrets.length} environments, ${numbers.length} numbers`);
 }

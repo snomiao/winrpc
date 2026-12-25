@@ -6,24 +6,25 @@
 //! JavaScript the package still ships, src/index.ts, so nothing changes for
 //! users.
 //!
-//! Native: `lock` / `lock show` against a server at an http URL
-//! (rs/src/client.rs), what every client command says before it sends
-//! anything (no URL, a URL that is not one, `lock acquire` without
-//! `--owner`, `lock renew|release` without a lease), and the `--help` of the
-//! program and of each command (rs/src/help.rs), on the systems
-//! `machine::platform_is_proven` names. Each works out its whole answer
-//! first and declines (`HandBack`) before any of it shows, and so does an
-//! answer bun would not get out whole for want of room in a pipe
-//! (rs/src/room.rs). `serve`, `tray`, the requests that change something
-//! (`lock acquire|renew|release`, `ahk-repl`) and every other command line
-//! go to the JavaScript.
+//! Native: everything yargs answers itself (rs/src/yargs.rs,
+//! rs/src/help.rs: the help pages, `--version`, the usage errors), and the
+//! client commands against a server at an http URL (rs/src/client.rs):
+//! `lock` with its four actions, and `ahk-repl` from and into anything but a
+//! terminal, on the systems `machine::platform_is_proven` names. Each
+//! works out whether it can answer before anything is printed, sent or read
+//! from standard input, and declines (`HandBack`) if not, as does an answer
+//! bun would not get out whole for want of room in a pipe (rs/src/room.rs).
+//! `serve`, `tray`, https, `ahk-repl` at a terminal and whatever the modules
+//! above are not sure of go to the JavaScript.
 
 mod args;
+mod cli_table;
 mod client;
 mod dotenv;
 mod help;
 mod http;
 mod js_fallback;
+mod js;
 mod json;
 mod machine;
 mod peer;
@@ -38,6 +39,7 @@ mod screenshot;
 mod url;
 #[cfg(test)]
 mod vectors;
+mod yargs;
 
 /// The package's JavaScript entry, relative to the package root.
 const JS_ENTRY: &str = "src/index.ts";
@@ -54,9 +56,13 @@ fn native() -> bool {
 pub use js_fallback::HandBack;
 
 /// Everything a ported command prints, worked out before any of it is:
-/// the TypeScript's writes, in its order, and the exit code.
+/// the TypeScript's writes, in its order, and the exit code. (`ahk-repl`
+/// prints as the answers come in, and leaves only its exit code.)
 #[derive(Debug, Default)]
 pub struct Answer {
+    /// A request that may have changed something was made: there is no way
+    /// back to the JavaScript.
+    pub sent: bool,
     pub writes: Vec<room::Write>,
     pub code: i32,
 }
@@ -120,12 +126,14 @@ fn answer(args: &[String]) -> Result<Answer, HandBack> {
     let machine = machine::Machine::read()?;
     let answer = match invocation {
         args::Invocation::Help(page) => help::answer(page, &machine),
+        args::Invocation::Version => help::version(&machine),
+        args::Invocation::Usage { page, message } => help::usage(page, &message, &machine),
         args::Invocation::Lock(lock) => client::lock(&lock, &machine),
         args::Invocation::AhkRepl(repl) => client::ahk_repl(&repl, &machine),
     }?;
     // bun loses what a pipe has no room for (rs/src/room.rs): where that
     // may happen, the JavaScript answers, and loses the same.
-    if !room::certain(&answer.writes) {
+    if !answer.sent && !room::certain(&answer.writes) {
         return Err(HandBack);
     }
     Ok(answer)

@@ -238,8 +238,8 @@ fn npm_install(name: &str) -> NpmInstall {
     NpmInstall { dir, root, log, path }
 }
 
-/// `upgrade --help` is yargs's help (the binary hands it back): it needs bun
-/// and the checkout's dependencies, which the cargo test job does not install.
+/// `upgrade --help` is a help page, not an upgrade. It is run only where the
+/// JavaScript could answer it too (bun and the checkout's dependencies).
 #[cfg(unix)]
 #[test]
 fn upgrade_help_prints_the_usage_and_installs_nothing() {

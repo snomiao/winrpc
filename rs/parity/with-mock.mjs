@@ -23,7 +23,11 @@
 //     "listen": "127.0.0.1",           // or "::1", or "both": one stand-in
 //                                      // on each, the same port, the one on
 //                                      // ::1 answering from "routes6"
+//     "serial": true,                  // optional, see below
 //     "files": true,                   // optional, see below
+//     "stdin": "directory",            // optional: standard input is one
+//     "nofile": 256,                   // optional: the soft limit of open files
+//     "hangup": "stdout",              // optional, or "stderr": nobody reads it
 //     "pipe": { "stream": "stdout", "fill": 0 } }  // optional
 //
 // The command's standard output and standard error are pipes of this
@@ -40,14 +44,17 @@
 //   { "status": 200, "json": <value> }               the value as JSON
 //   { "status": 410, "reason": "Gone", "body": "...", "headers": [["k", "v"]] }
 //   { "chunks": ["{\"a\":", "1}"] }                  chunked
-//   { "close": true, "body": "..." }                 no length, then closed
+//   { "close": true, "body": "..." }                 no length
 //   { "raw": "HTTP/1.1 200 OK\r\n..." }              these bytes as they are
 //   { "drop": true }                                 closed without an answer
+// Every connection is closed after its answer, which (but for "raw") says so.
+// With "serial" the connections are taken one at a time, in the order they
+// were opened, each after the answer to the one before, as a winrpc server
+// runs one script at a time: the log then has the order the client asked in.
 // A route that is not listed is answered 404 (text naming it). A text
 // "<x*1000>" in a reply's json or body, or as all of a string in it, stands
 // for x written 1000 times: a large answer without a large variable (Linux
 // takes 128 KiB at most, Windows 32,767 characters).
-
 //
 // The requests go to WINRPC_PARITY_LOG (default $TMPDIR/requests.log), one
 // line each: method and target, then the headers a winrpc server reads
@@ -110,13 +117,30 @@ function reply(socket, routes, route) {
     payload = Buffer.from(body, "utf8");
     if (!r.close) headers.push(["Content-Length", String(payload.length)]);
   }
-  if (r.close) headers.push(["Connection", "close"]);
+  // Every answer ends its connection, and says so: bun would otherwise keep
+  // it for the next request (`ahk-repl` makes several), which then finds it
+  // closed or not, as it happens.
+  headers.push(["Connection", "close"]);
   const head = `HTTP/1.1 ${status} ${reason}\r\n${headers.map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`;
   socket.end(Buffer.concat([Buffer.from(head, "utf8"), payload]));
 }
 
+// With "serial": resolved when the connection before has ended.
+let turn = Promise.resolve();
+
 const standIn = (via, routes) => net.createServer((socket) => {
   socket.on("error", () => {});
+  if (scenario.serial) {
+    socket.pause();
+    const before = turn;
+    turn = new Promise((ended) => {
+      before.then(() => {
+        socket.on("close", ended);
+        if (socket.destroyed) ended();
+        socket.resume();
+      });
+    });
+  }
   let buffer = Buffer.alloc(0);
   let done = false;
   socket.on("data", (data) => {
@@ -215,15 +239,17 @@ start((port) => {
   const piped = [process.stdout, process.stderr].map((stream) => !stream.isTTY);
   const files = piped.map((p, n) => (p && scenario.files ? path.join(os.tmpdir(), `with-mock-${process.pid}.${n + 1}`) : null));
   const fds = files.map((file) => (file ? fs.openSync(file, "w") : null));
-  const run = command(env);
+  let run = command(env);
+  if (scenario.nofile) run = { ...run, file: "sh", args: ["-c", 'ulimit -S -n "$1" && shift && exec "$@"', "sh", String(scenario.nofile), run.file, ...run.args] };
   const child = spawn(run.file, run.args.map(fill), {
-    stdio: ["inherit", ...[0, 1].map((n) => fds[n] ?? (piped[n] ? "pipe" : "inherit"))],
+    stdio: [scenario.stdin === "directory" ? fs.openSync(os.tmpdir(), "r") : "inherit", ...[0, 1].map((n) => fds[n] ?? (piped[n] ? "pipe" : "inherit"))],
     env: run.env,
   });
   for (const fd of fds) if (fd !== null) fs.closeSync(fd);
   const out = [[], []];
   if (piped[0] && !files[0]) child.stdout.on("data", (d) => out[0].push(d));
   if (piped[1] && !files[1]) child.stderr.on("data", (d) => out[1].push(d));
+  if (scenario.hangup) child[scenario.hangup]?.destroy();
   let finished = false;
   const finish = (exited) => {
     if (finished) return;

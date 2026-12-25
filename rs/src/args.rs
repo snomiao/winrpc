@@ -1,34 +1,17 @@
-//! The command lines the binary answers itself, as yargs reads them
-//! (src/index.ts: `.strict()`, `.help()`, the commands `serve` ($0),
-//! `ahk-repl [url]`, `lock [action] [lease]` and `tray`).
+//! What the binary does with a command line, once yargs.rs has read it as
+//! yargs does.
 //!
-//! Only plain spellings are taken; everything else is `None` and goes back
-//! to yargs, before anything has been done:
+//! The commands get their options as src/index.ts's handlers get them in
+//! `argv`, as long as each is one value of the kind it was declared with. An
+//! option given twice (an array), as `--no-url` (false) or as `--url.x`
+//! (an object) is something the handlers were not written for, and what they
+//! make of it goes back to them.
 //!
-//! - `--help` alone, or a command and `--help` (`winrpc lock --help`);
-//! - `lock`, its positionals `action` (show, acquire, renew or release) and
-//!   `lease`, and its options `--url`, `--owner`, `--label`, `--ttl` and
-//!   `--wait`, each at most once, written `--name value` or `--name=value`
-//!   with a value that is not empty and does not start with `-`; the two
-//!   number options with a plain decimal number;
-//! - `ahk-repl`, its positional `url` and its option `--lease`, likewise.
-//!
-//! `upgrade` is read by `upgrade` below, before all of this.
-//!
-//! Back to yargs: `serve` (and no command at all, which is `serve`), `tray`,
-//! any other command, an option yargs knows but this does not (`--version`,
-//! `--no-url`, `--url.x`, short flags), a repeated option, a third
-//! positional, `--`, an empty word, and the word `help` anywhere (yargs
-//! prints a help when it is the last word, and may read it elsewhere too).
+//! `serve` (and no command at all, which is `serve`) and `tray` go to the
+//! JavaScript, and so does a command line with `--` in front of everything,
+//! which bun may take for itself.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Page {
-    Root,
-    Serve,
-    AhkRepl,
-    Lock,
-    Tray,
-}
+use crate::yargs::{self, Obj, Outcome, V};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -49,12 +32,15 @@ impl Action {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Lock {
     pub action: Action,
     pub lease: Option<String>,
     pub url: Option<String>,
     pub owner: Option<String>,
+    pub label: Option<String>,
+    pub ttl: Option<f64>,
+    pub wait: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,100 +49,72 @@ pub struct AhkRepl {
     pub lease: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Invocation {
-    Help(Page),
+    /// `--help`: the page.
+    Help(&'static str),
+    Version,
+    /// A usage error.
+    Usage { page: &'static str, message: String },
     Lock(Lock),
     AhkRepl(AhkRepl),
 }
 
 pub fn recognise(argv: &[String]) -> Option<Invocation> {
-    let words: Vec<&str> = argv.iter().map(String::as_str).collect();
-    match words.as_slice() {
-        ["--help"] => Some(Invocation::Help(Page::Root)),
-        [command, "--help"] => Some(Invocation::Help(match *command {
-            "serve" => Page::Serve,
-            "ahk-repl" => Page::AhkRepl,
-            "lock" => Page::Lock,
-            "tray" => Page::Tray,
-            _ => return None,
-        })),
-        ["lock", rest @ ..] => lock(rest).map(Invocation::Lock),
-        ["ahk-repl", rest @ ..] => ahk_repl(rest).map(Invocation::AhkRepl),
-        _ => None,
+    if argv.first().is_some_and(|word| word == "--") {
+        return None;
     }
+    match yargs::parse(argv) {
+        Outcome::Help(page) => Some(Invocation::Help(page)),
+        Outcome::Version => Some(Invocation::Version),
+        Outcome::Fail { page, message } => Some(Invocation::Usage { page, message }),
+        Outcome::Run { command: "lock", argv } => lock(&argv).map(Invocation::Lock),
+        Outcome::Run { command: "ahk-repl", argv } => Some(Invocation::AhkRepl(AhkRepl { url: text(&argv, "url")?, lease: text(&argv, "lease")? })),
+        Outcome::Run { .. } | Outcome::HandBack => None,
+    }
+}
+
+/// `argv[name]` of a string option: its one value, or `Some(None)` when it is
+/// undefined.
+fn text(argv: &Obj, name: &str) -> Option<Option<String>> {
+    match argv.get(name) {
+        None | Some(V::Undef) => Some(None),
+        Some(V::Str(text)) => Some(Some(text.clone())),
+        Some(_) => None,
+    }
+}
+
+/// `argv[name]` of a number option, likewise.
+fn number(argv: &Obj, name: &str) -> Option<Option<f64>> {
+    match argv.get(name) {
+        None | Some(V::Undef) => Some(None),
+        Some(V::Num(n)) => Some(Some(*n)),
+        Some(_) => None,
+    }
+}
+
+fn lock(argv: &Obj) -> Option<Lock> {
+    let action = match text(argv, "action")?.as_deref() {
+        Some("show") => Action::Show,
+        Some("acquire") => Action::Acquire,
+        Some("renew") => Action::Renew,
+        Some("release") => Action::Release,
+        _ => return None,
+    };
+    Some(Lock {
+        action,
+        lease: text(argv, "lease")?,
+        url: text(argv, "url")?,
+        owner: text(argv, "owner")?,
+        label: text(argv, "label")?,
+        ttl: number(argv, "ttl")?,
+        wait: number(argv, "wait")?,
+    })
 }
 
 /// A value yargs takes as it is.
 fn plain_value(value: &str) -> bool {
     !value.is_empty() && !value.starts_with('-') && value != "help"
-}
-
-/// What `--ttl` and `--wait` are given: digits, with a fraction maybe.
-fn plain_number(value: &str) -> bool {
-    let (whole, fraction) = value.split_once('.').unwrap_or((value, "0"));
-    !whole.is_empty() && !fraction.is_empty() && whole.bytes().all(|b| b.is_ascii_digit()) && fraction.bytes().all(|b| b.is_ascii_digit())
-}
-
-struct Words<'a> {
-    positionals: Vec<&'a str>,
-    options: Vec<(&'a str, &'a str)>,
-}
-
-/// Splits the words after the command into positionals and options of the
-/// given names, or `None` for anything else.
-fn split<'a>(words: &[&'a str], names: &[&str], numbers: &[&str]) -> Option<Words<'a>> {
-    let mut out = Words { positionals: Vec::new(), options: Vec::new() };
-    let mut i = 0;
-    while i < words.len() {
-        let word = words[i];
-        if word == "help" || word.is_empty() {
-            return None;
-        }
-        if let Some(option) = word.strip_prefix("--") {
-            let (name, value) = match option.split_once('=') {
-                Some((name, value)) => (name, value),
-                None => {
-                    i += 1;
-                    (option, *words.get(i)?)
-                }
-            };
-            if !names.contains(&name) || !plain_value(value) || out.options.iter().any(|(n, _)| *n == name) {
-                return None;
-            }
-            if numbers.contains(&name) && !plain_number(value) {
-                return None;
-            }
-            out.options.push((name, value));
-        } else if word.starts_with('-') {
-            return None;
-        } else {
-            out.positionals.push(word);
-        }
-        i += 1;
-    }
-    Some(out)
-}
-
-impl Words<'_> {
-    fn option(&self, name: &str) -> Option<String> {
-        self.options.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string())
-    }
-}
-
-fn lock(words: &[&str]) -> Option<Lock> {
-    let words = split(words, &["url", "owner", "label", "ttl", "wait"], &["ttl", "wait"])?;
-    if words.positionals.len() > 2 {
-        return None;
-    }
-    let action = match words.positionals.first().copied() {
-        None | Some("show") => Action::Show,
-        Some("acquire") => Action::Acquire,
-        Some("renew") => Action::Renew,
-        Some("release") => Action::Release,
-        Some(_) => return None,
-    };
-    Some(Lock { action, lease: words.positionals.get(1).map(|s| s.to_string()), url: words.option("url"), owner: words.option("owner") })
 }
 
 /// `upgrade [--check] [--to <version>]` as yargs reads it, each option at
@@ -189,14 +147,6 @@ pub fn upgrade(argv: &[String]) -> Option<&[String]> {
     Some(rest)
 }
 
-fn ahk_repl(words: &[&str]) -> Option<AhkRepl> {
-    let words = split(words, &["lease"], &[])?;
-    if words.positionals.len() > 1 {
-        return None;
-    }
-    Some(AhkRepl { url: words.positionals.first().map(|s| s.to_string()), lease: words.option("lease") })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,45 +156,20 @@ mod tests {
         recognise(&argv)
     }
 
-    fn lock_of(line: &str) -> Lock {
-        match read(line) {
-            Some(Invocation::Lock(lock)) => lock,
-            other => panic!("{line}: {other:?}"),
-        }
-    }
-
     #[test]
-    fn help_pages() {
-        assert_eq!(read("--help"), Some(Invocation::Help(Page::Root)));
-        assert_eq!(read("lock --help"), Some(Invocation::Help(Page::Lock)));
-        assert_eq!(read("serve --help"), Some(Invocation::Help(Page::Serve)));
-        for line in ["", "--help --help", "-h", "help", "lock help", "frob --help", "lock show --help", "--version", "serve", "tray", "--port 1"] {
+    fn what_goes_where() {
+        for line in ["", "serve", "--port 1", "tray", "serve --host h", "-- lock", "lock --url a --url b", "lock --no-url", "lock --url.x 1", "lock --ttl 1 --ttl 1", "upgrade"] {
             assert_eq!(read(line), None, "{line}");
         }
-    }
-
-    #[test]
-    fn lock_lines() {
-        assert_eq!(lock_of("lock"), Lock { action: Action::Show, lease: None, url: None, owner: None });
-        assert_eq!(lock_of("lock --url=http://h:1/x?a=b show"), Lock { action: Action::Show, lease: None, url: Some("http://h:1/x?a=b".into()), owner: None });
-        assert_eq!(lock_of("lock renew abc --ttl 30 --url u"), Lock { action: Action::Renew, lease: Some("abc".into()), url: Some("u".into()), owner: None });
-        assert_eq!(lock_of("lock acquire --owner me --label x --wait 1.5").owner, Some("me".into()));
-        for line in [
-            "lock frob", "lock show a b", "lock --url", "lock --url --owner x", "lock --url=", "lock --url -x", "lock --url a --url b", "lock --bogus 1",
-            "lock -u x", "lock --ttl abc", "lock --ttl -5", "lock --ttl 1e3", "lock --ttl .5", "lock --no-url", "lock --url.x 1", "lock -- show",
-            "lock show help", "lock --url help", "lock --version",
-        ] {
-            assert_eq!(read(line), None, "{line}");
+        for line in ["--help", "lock help", "frob --help"] {
+            assert!(matches!(read(line), Some(Invocation::Help(_))), "{line}");
         }
-    }
-
-    #[test]
-    fn ahk_repl_lines() {
-        assert_eq!(read("ahk-repl"), Some(Invocation::AhkRepl(AhkRepl { url: None, lease: None })));
+        assert_eq!(read("--version"), Some(Invocation::Version));
+        assert!(matches!(read("frob"), Some(Invocation::Usage { .. })));
+        let plain = Lock { action: Action::Show, lease: None, url: None, owner: None, label: None, ttl: None, wait: None };
+        assert_eq!(read("lock"), Some(Invocation::Lock(plain.clone())));
+        assert_eq!(read("lock --url=u renew 1 --ttl 1.5"), Some(Invocation::Lock(Lock { action: Action::Renew, url: Some("u".into()), lease: Some("1".into()), ttl: Some(1.5), ..plain })));
         assert_eq!(read("ahk-repl --lease=l u"), Some(Invocation::AhkRepl(AhkRepl { url: Some("u".into()), lease: Some("l".into()) })));
-        for line in ["ahk-repl a b", "ahk-repl --url u", "ahk-repl --lease", "ahk-repl help"] {
-            assert_eq!(read(line), None, "{line}");
-        }
     }
 
     #[test]

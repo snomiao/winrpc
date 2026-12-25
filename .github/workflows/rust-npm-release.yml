@@ -90,8 +90,9 @@ jobs:
       smoke-expect: Start the winrpc server
       # Proof that the binary behaves like the TypeScript, on Linux x64,
       # macOS arm64 and Windows x64, each with the binary just built for it:
-      # rs/parity/proof.sh checks that the cases file and the recorded
-      # vectors are what their generators write (the vectors with this bun),
+      # rs/parity/proof.sh checks that the cases file, the recorded vectors
+      # and the command table are what their generators write (the last two
+      # with this bun and yargs),
       # then runs side by side the parity cases (rs/parity.json), every one
       # behind a stand-in winrpc server on 127.0.0.1, some on ::1 as well
       # (rs/parity/with-mock.mjs; no case reaches a real server, runs
@@ -110,10 +111,9 @@ jobs:
         bun install
         && sh rs/parity/proof.sh "$RUSTIFY_PARITY" "$RUSTIFY_BIN_DIR/winrpc"
       # After installing, on every platform, each line marked with who has
-      # to answer it there. The help pages and the client's refusals before
-      # it sends anything are the binary's own; a usage error, and `help`
-      # as the last word, are yargs's, through the JavaScript, and so is a
-      # failed connection, which bun names in words of its own on each
+      # to answer it there. The help pages, the usage errors and the client's
+      # refusals before it sends anything are the binary's own; a connection
+      # that fails goes back, as bun names it in words of its own on each
       # system. Port 9 of 127.0.0.1 is taken to be closed: nothing leaves
       # the machine.
       smoke-extra: |
@@ -127,8 +127,11 @@ jobs:
         [2] [native] winrpc lock acquire --url http://127.0.0.1:9 => error: lock acquire needs --owner
         [2] [native] winrpc ahk-repl => error: provide <url> / --url or set WINRPC_URL
         [1] [handback] winrpc lock --url http://127.0.0.1:9 => error: cannot reach winrpc at http://127.0.0.1:9 (/lock):
-        [1] [handback] winrpc frobnicate => Unknown argument: frobnicate
-        [handback] winrpc lock show help => winrpc lock [action] [lease]
+        [1] [handback] winrpc lock acquire --owner smoke --url http://127.0.0.1:9 => error: cannot reach winrpc at http://127.0.0.1:9 (/lock/acquire):
+        [1] [native] winrpc frobnicate => Unknown argument: frobnicate
+        [1] [native] winrpc lock frob => Argument: action, Given: "frob"
+        [native] winrpc lock show help => winrpc lock [action] [lease]
+        [native] winrpc upgrade --help => winrpc upgrade
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): the binary answers these itself. What it hands
       # back to src/index.ts, which is TypeScript and runs on bun only, says so.
@@ -136,7 +139,8 @@ jobs:
         winrpc --help => Start the winrpc server
         [native] winrpc serve --help => --host
         [2] [native] winrpc lock => error: provide <url> / --url or set WINRPC_URL
-        [127] [handback] winrpc frobnicate => winrpc needs bun for frobnicate: https://bun.sh
+        [1] [native] winrpc frobnicate => Unknown argument: frobnicate
+        [127] [handback] winrpc lock --url http://127.0.0.1:9 => winrpc needs bun for lock: https://bun.sh
 
   # Only in a run started by hand on main with `publish` on, and only once
   # cargo test and the whole build (every platform's binary, the parity proof,
@@ -198,8 +202,11 @@ jobs:
         [2] [native] winrpc lock acquire --url http://127.0.0.1:9 => error: lock acquire needs --owner
         [2] [native] winrpc ahk-repl => error: provide <url> / --url or set WINRPC_URL
         [1] [handback] winrpc lock --url http://127.0.0.1:9 => error: cannot reach winrpc at http://127.0.0.1:9 (/lock):
-        [1] [handback] winrpc frobnicate => Unknown argument: frobnicate
-        [handback] winrpc lock show help => winrpc lock [action] [lease]
+        [1] [handback] winrpc lock acquire --owner smoke --url http://127.0.0.1:9 => error: cannot reach winrpc at http://127.0.0.1:9 (/lock/acquire):
+        [1] [native] winrpc frobnicate => Unknown argument: frobnicate
+        [1] [native] winrpc lock frob => Argument: action, Given: "frob"
+        [native] winrpc lock show help => winrpc lock [action] [lease]
+        [native] winrpc upgrade --help => winrpc upgrade
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): the binary answers these itself. What it hands
       # back to src/index.ts, which is TypeScript and runs on bun only, says so.
@@ -207,4 +214,5 @@ jobs:
         winrpc --help => Start the winrpc server
         [native] winrpc serve --help => --host
         [2] [native] winrpc lock => error: provide <url> / --url or set WINRPC_URL
-        [127] [handback] winrpc frobnicate => winrpc needs bun for frobnicate: https://bun.sh
+        [1] [native] winrpc frobnicate => Unknown argument: frobnicate
+        [127] [handback] winrpc lock --url http://127.0.0.1:9 => winrpc needs bun for lock: https://bun.sh

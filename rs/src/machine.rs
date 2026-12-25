@@ -29,10 +29,10 @@
 //! - bun cannot load a program from a path with `?` or `\` in it (Linux and
 //!   macOS), so a package root with one hands back.
 //!
-//! And while it runs, bun prints `console.error` in red when standard output
-//! or standard error is a terminal, or FORCE_COLOR is set. What would go to
-//! standard error through `console.error` then hands back
-//! (`Machine::plain_stderr`).
+//! And while it runs, bun prints `console.error` in red on a terminal or
+//! under FORCE_COLOR (`Machine::red`, `red_errors`); where it is not known
+//! whether it would, what goes to standard error through `console.error`
+//! hands back.
 
 use std::ffi::OsStr;
 use std::fs;
@@ -67,6 +67,12 @@ impl Env {
         self.added.iter().find(|(k, _)| dotenv::same_name(k, key)).map(|(_, v)| v.clone())
     }
 
+    /// The variable in the process's own environment, which is all bun has
+    /// when it settles on its colours.
+    fn real_only(&self, key: &str) -> Option<String> {
+        std::env::var(key).ok()
+    }
+
     /// `process.env[key]` is set and not empty.
     pub fn truthy(&self, key: &str) -> Option<String> {
         self.get(key).filter(|value| !value.is_empty())
@@ -82,19 +88,14 @@ impl Env {
 pub struct Machine {
     pub env: Env,
     pub stdout_tty: bool,
-    /// Whether `console.error` would be coloured.
-    coloured_stderr: bool,
+    /// Whether `console.error` comes out red, `None` where that is not known.
+    red_errors: Option<bool>,
 }
 
 impl Machine {
-    /// `Ok` when what `console.error` writes comes out as plain text in the
-    /// JavaScript too.
-    pub fn plain_stderr(&self) -> Result<(), HandBack> {
-        if self.coloured_stderr {
-            Err(HandBack)
-        } else {
-            Ok(())
-        }
+    /// Whether bun writes `console.error` in red here.
+    pub fn red(&self) -> Result<bool, HandBack> {
+        self.red_errors.ok_or(HandBack)
     }
 
     pub fn read() -> Result<Machine, HandBack> {
@@ -135,9 +136,9 @@ impl Machine {
         }
 
         let stdout_tty = std::io::stdout().is_terminal();
-        let terminal = stdout_tty || std::io::stderr().is_terminal();
-        let coloured_stderr = terminal || std::env::var_os("FORCE_COLOR").is_some();
-        Ok(Machine { env: Env { added, real: true }, stdout_tty, coloured_stderr })
+        let env = Env { added, real: true };
+        let red_errors = red_errors(env.real_only("NO_COLOR").as_deref(), env.real_only("FORCE_COLOR").as_deref(), stdout_tty, std::io::stderr().is_terminal());
+        Ok(Machine { env, stdout_tty, red_errors })
     }
 
     /// Whether bun's `fetch` would go through a proxy (any of the variables
@@ -147,6 +148,27 @@ impl Machine {
             let name = name.to_string_lossy().to_ascii_uppercase();
             name.ends_with("_PROXY") || name == "NO_PROXY"
         })
+    }
+}
+
+/// Whether bun writes `console.error` in red, `None` where that is not known:
+/// on Linux as measured with bun 1.4.0, 1.4.5 and 1.5.0 for these values of
+/// the two variables (the parity cases hold macOS to it too). NO_COLOR and
+/// FORCE_COLOR together make bun warn, and a terminal on Windows, or as
+/// standard output alone, was not compared.
+fn red_errors(no_color: Option<&str>, force_color: Option<&str>, stdout_tty: bool, stderr_tty: bool) -> Option<bool> {
+    let terminal = stdout_tty || stderr_tty;
+    if cfg!(windows) {
+        return (!terminal && force_color.is_none()).then_some(false);
+    }
+    match (no_color, force_color) {
+        (Some(_), Some(_)) => None,
+        (None, Some("" | "1" | "2" | "3" | "true")) => Some(true),
+        (None, Some(_)) => None,
+        (_, None) if !terminal => Some(false),
+        (Some("1" | "2" | "3" | "true"), None) => Some(false),
+        (None | Some("" | "0" | "false"), None) => stderr_tty.then_some(true),
+        (Some(_), None) => None,
     }
 }
 
@@ -304,6 +326,26 @@ mod tests {
         ] {
             assert!(!plain("tsconfig.json", text), "{text}");
             assert!(!plain("jsconfig.json", text), "{text}");
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn when_errors_are_red() {
+        for (no, force, out, err, red) in [
+            (None, None, false, false, Some(false)),
+            (None, None, true, true, Some(true)),
+            (None, None, false, true, Some(true)),
+            (None, None, true, false, None),
+            (Some("1"), None, true, true, Some(false)),
+            (Some(""), None, false, true, Some(true)),
+            (Some("x"), None, false, false, Some(false)),
+            (Some("x"), None, true, true, None),
+            (None, Some("1"), false, false, Some(true)),
+            (None, Some("0"), false, false, None),
+            (Some("1"), Some("1"), true, true, None),
+        ] {
+            assert_eq!(red_errors(no, force, out, err), red, "{no:?} {force:?} {out} {err}");
         }
     }
 

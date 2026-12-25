@@ -40,9 +40,10 @@
 //   { "status": 200, "json": <value> }               the value as JSON
 //   { "status": 410, "reason": "Gone", "body": "...", "headers": [["k", "v"]] }
 //   { "chunks": ["{\"a\":", "1}"] }                  chunked
-//   { "close": true, "body": "..." }                 no length, then closed
+//   { "close": true, "body": "..." }                 no length
 //   { "raw": "HTTP/1.1 200 OK\r\n..." }              these bytes as they are
 //   { "drop": true }                                 closed without an answer
+// Every connection is closed after its answer, which (but for "raw") says so.
 // A route that is not listed is answered 404 (text naming it). A text
 // "<x*1000>" in a reply's json or body, or as all of a string in it, stands
 // for x written 1000 times: a large answer without a large variable (Linux
@@ -110,7 +111,10 @@ function reply(socket, routes, route) {
     payload = Buffer.from(body, "utf8");
     if (!r.close) headers.push(["Content-Length", String(payload.length)]);
   }
-  if (r.close) headers.push(["Connection", "close"]);
+  // Every answer ends its connection, and says so: bun would otherwise keep
+  // it for the next request (`ahk-repl` makes several), which then finds it
+  // closed or not, as it happens.
+  headers.push(["Connection", "close"]);
   const head = `HTTP/1.1 ${status} ${reason}\r\n${headers.map(([k, v]) => `${k}: ${v}\r\n`).join("")}\r\n`;
   socket.end(Buffer.concat([Buffer.from(head, "utf8"), payload]));
 }

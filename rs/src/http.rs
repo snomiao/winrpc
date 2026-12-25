@@ -35,14 +35,19 @@
 //! sends none), and takes for an answer only what bun certainly reads the
 //! same: `Broken::Odd` is
 //!
-//! - a status line other than `HTTP/1.x <3 digits> <reason>`, a status
-//!   outside 200-599 or a 3xx, a reason phrase that is empty or not plain
-//!   printable ASCII;
-//! - a header line that is not `name: value` in printable ASCII, a
-//!   Content-Encoding, a Transfer-Encoding other than `chunked`, both a
-//!   Transfer-Encoding and a Content-Length, a Content-Length given twice or
-//!   not a number, a chunk size that is not plain hex, chunk extensions or
-//!   trailers.
+//! - a status line other than `HTTP/1.x <3 digits> <reason>`, a 101, a 3xx
+//!   or a status beyond 599, a control character in the reason phrase;
+//! - a header line that is not `name: value` or has a control character, a
+//!   Content-Encoding other than `identity`, a Transfer-Encoding other than
+//!   `chunked`, a Content-Length that is not a number or two that differ, a
+//!   chunk size that is not plain hex.
+//!
+//! What a server or a proxy may say otherwise and bun reads, this reads too
+//! (the `an odd answer: …` cases): no reason phrase, 1xx answers before the
+//! one that counts, bytes beyond ASCII, lines of the head that end in LF
+//! alone, a Transfer-Encoding beside a Content-Length (which then does not
+//! count), chunk extensions, trailers, and an answer that ends after its
+//! last chunk.
 //!
 //! No answer at all is certain too: a connection closed before one is
 //! `Broken::Closed` (bun: ECONNRESET), and five minutes without a byte
@@ -193,6 +198,8 @@ struct Reader<'a> {
     buffer: Vec<u8>,
     at: usize,
     ended: bool,
+    /// Whether nothing but whole 1xx answers has been read.
+    interim: bool,
 }
 
 impl Reader<'_> {
@@ -235,19 +242,33 @@ impl Reader<'_> {
         Ok(out)
     }
 
-    /// The next line, without its CRLF.
+    /// The next line, without its CRLF: of the chunks.
     fn line(&mut self) -> Result<Vec<u8>, Broken> {
+        self.up_to(b"\r\n")
+    }
+
+    /// The next line of the head, without its CRLF or LF.
+    fn head_line(&mut self) -> Result<Vec<u8>, Broken> {
+        let mut line = self.up_to(b"\n")?;
+        if line.last() == Some(&b'\r') {
+            line.pop();
+        }
+        Ok(line)
+    }
+
+    /// Everything before the next `end`, which is passed over.
+    fn up_to(&mut self, end: &[u8]) -> Result<Vec<u8>, Broken> {
         loop {
-            if let Some(end) = self.buffer[self.at..].windows(2).position(|w| w == b"\r\n") {
-                let out = self.buffer[self.at..self.at + end].to_vec();
-                self.at += end + 2;
+            if let Some(at) = self.buffer[self.at..].windows(end.len()).position(|w| w == end) {
+                let out = self.buffer[self.at..self.at + at].to_vec();
+                self.at += at + end.len();
                 return Ok(out);
             }
             if self.buffer.len() - self.at > MAX_HEAD {
                 return Err(Broken::Odd("a line of more than 64 KiB"));
             }
             if !self.fill()? {
-                return Err(if self.buffer.is_empty() { Broken::Closed } else { Broken::CutShort });
+                return Err(if self.at == self.buffer.len() && self.interim { Broken::Closed } else { Broken::CutShort });
             }
         }
     }
@@ -260,8 +281,9 @@ impl Reader<'_> {
     }
 }
 
+/// Without control characters; what is beyond ASCII may stand there.
 fn printable(bytes: &[u8]) -> bool {
-    bytes.iter().all(|&b| (0x20..0x7f).contains(&b) || b == b'\t')
+    bytes.iter().all(|&b| (b >= 0x20 && b != 0x7f) || b == b'\t')
 }
 
 fn token_byte(b: u8) -> bool {
@@ -269,7 +291,7 @@ fn token_byte(b: u8) -> bool {
 }
 
 pub fn read_response(stream: &mut dyn Read) -> Result<Response, Broken> {
-    let mut reader = Reader { stream, buffer: Vec::new(), at: 0, ended: false };
+    let mut reader = Reader { stream, buffer: Vec::new(), at: 0, ended: false, interim: true };
     let head = read_head(&mut reader).map_err(|broken| if broken == Broken::CutShort { Broken::Odd("an answer that breaks off in its headers") } else { broken })?;
     let body = read_body(&mut reader, &head);
     Ok(Response { status: head.status, reason: head.reason, headers: head.headers, body })
@@ -283,56 +305,69 @@ struct Head {
     chunked: bool,
 }
 
+/// The status, and the reason phrase as `res.statusText` has it.
+fn status_line(line: &[u8]) -> Option<(u16, String)> {
+    let rest = line.strip_prefix(b"HTTP/1.")?;
+    let [b'0'..=b'9', b' ', code @ ..] = rest else { return None };
+    let (code, reason) = code.split_at_checked(3)?;
+    if !code.iter().all(u8::is_ascii_digit) || !(reason.is_empty() || reason[0] == b' ') || !printable(reason) {
+        return None;
+    }
+    let code = std::str::from_utf8(code).ok()?.parse().ok()?;
+    Some((code, String::from_utf8_lossy(reason).trim_start_matches(' ').to_string()))
+}
+
+const HEADER: Broken = Broken::Odd("one of its headers");
+
+/// The next header line, `None` at the empty line after the last one.
+fn header(reader: &mut Reader<'_>) -> Result<Option<(String, String)>, Broken> {
+    let line = reader.head_line()?;
+    if line.is_empty() {
+        return Ok(None);
+    }
+    if !printable(&line) {
+        return Err(HEADER);
+    }
+    let colon = line.iter().position(|&b| b == b':').ok_or(HEADER)?;
+    let (name, value) = (&line[..colon], &line[colon + 1..]);
+    if name.is_empty() || !name.iter().all(|&b| token_byte(b)) {
+        return Err(HEADER);
+    }
+    let value = String::from_utf8_lossy(value);
+    Ok(Some((String::from_utf8_lossy(name).to_ascii_lowercase(), value.trim_matches([' ', '\t']).to_string())))
+}
+
 fn read_head(reader: &mut Reader<'_>) -> Result<Head, Broken> {
-    let status_line = reader.line()?;
     const STATUS: Broken = Broken::Odd("its status line");
-    const HEADER: Broken = Broken::Odd("one of its headers");
-    let status_line = std::str::from_utf8(&status_line).map_err(|_| STATUS)?;
-    let rest = status_line.strip_prefix("HTTP/1.1 ").or_else(|| status_line.strip_prefix("HTTP/1.0 ")).ok_or(STATUS)?;
-    let (code, reason) = rest.split_once(' ').ok_or(STATUS)?;
-    if code.len() != 3 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(STATUS);
-    }
-    let status: u16 = code.parse().map_err(|_| STATUS)?;
-    if (300..400).contains(&status) {
-        return Err(Broken::Odd("a redirect"));
-    }
-    if !(200..=599).contains(&status) {
-        return Err(STATUS);
-    }
-    let reason_plain = !reason.is_empty()
-        && reason.bytes().all(|b| (0x21..0x7f).contains(&b) || b == b' ')
-        && !reason.starts_with(' ')
-        && !reason.ends_with(' ')
-        && !reason.contains("  ");
-    if !reason_plain {
-        return Err(STATUS);
-    }
+    let (status, reason) = loop {
+        let line = reader.head_line()?;
+        reader.interim = false;
+        let (status, reason) = status_line(&line).ok_or(STATUS)?;
+        match status {
+            200..=299 | 400..=599 => break (status, reason),
+            300..=399 => return Err(Broken::Odd("a redirect")),
+            100 | 102..=199 => {
+                while header(reader)?.is_some() {}
+                reader.interim = true;
+            }
+            _ => return Err(STATUS),
+        }
+    };
     let mut length: Option<usize> = None;
     let mut chunked = false;
     let mut transfer_encoding = false;
     let mut headers = Vec::new();
-    loop {
-        let line = reader.line()?;
-        if line.is_empty() {
-            break;
-        }
-        if !printable(&line) {
-            return Err(HEADER);
-        }
-        let colon = line.iter().position(|&b| b == b':').ok_or(HEADER)?;
-        let (name, value) = (&line[..colon], &line[colon + 1..]);
-        if name.is_empty() || !name.iter().all(|&b| token_byte(b)) {
-            return Err(HEADER);
-        }
-        let name = String::from_utf8_lossy(name).to_ascii_lowercase();
-        let value = String::from_utf8_lossy(value).trim_matches([' ', '\t']).to_string();
+    while let Some((name, value)) = header(reader)? {
         match name.as_str() {
             "content-length" => {
-                if length.is_some() || value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) || value.len() > 15 {
+                if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) || value.len() > 15 {
                     return Err(HEADER);
                 }
-                length = Some(value.parse().map_err(|_| HEADER)?);
+                let n = value.parse().map_err(|_| HEADER)?;
+                if length.is_some_and(|given| given != n) {
+                    return Err(HEADER);
+                }
+                length = Some(n);
             }
             "transfer-encoding" => {
                 if transfer_encoding || !value.eq_ignore_ascii_case("chunked") {
@@ -341,19 +376,16 @@ fn read_head(reader: &mut Reader<'_>) -> Result<Head, Broken> {
                 transfer_encoding = true;
                 chunked = true;
             }
-            "content-encoding" => return Err(Broken::Odd("a Content-Encoding")),
+            "content-encoding" if !value.is_empty() && !value.eq_ignore_ascii_case("identity") => return Err(Broken::Odd("a Content-Encoding")),
             _ => {}
         }
         headers.push((name, value));
-    }
-    if transfer_encoding && length.is_some() {
-        return Err(HEADER);
     }
     // bun reads no body for these; one that comes all the same is odd.
     if (status == 204 || status == 205) && (length.is_some_and(|n| n > 0) || chunked) {
         return Err(HEADER);
     }
-    Ok(Head { status, reason: reason.to_string(), headers, length, chunked })
+    Ok(Head { status, reason, headers, length, chunked })
 }
 
 fn read_body(reader: &mut Reader<'_>, head: &Head) -> Result<Vec<u8>, Broken> {
@@ -363,15 +395,15 @@ fn read_body(reader: &mut Reader<'_>, head: &Head) -> Result<Vec<u8>, Broken> {
     } else if head.chunked {
         let mut body = Vec::new();
         loop {
-            let size_line = reader.line()?;
-            if size_line.is_empty() || size_line.len() > 8 || !size_line.iter().all(u8::is_ascii_hexdigit) {
+            let line = reader.line()?;
+            let (size, extension) = line.split_at(line.iter().position(|&b| b == b';').unwrap_or(line.len()));
+            if size.is_empty() || size.len() > 16 || !size.iter().all(u8::is_ascii_hexdigit) || !printable(extension) {
                 return Err(CHUNK);
             }
-            let size = usize::from_str_radix(std::str::from_utf8(&size_line).map_err(|_| CHUNK)?, 16).map_err(|_| CHUNK)?;
+            let size = usize::from_str_radix(std::str::from_utf8(size).map_err(|_| CHUNK)?, 16).map_err(|_| CHUNK)?;
+            // The last one: whatever follows (trailers, an empty line,
+            // nothing) says nothing that is used.
             if size == 0 {
-                if !reader.line()?.is_empty() {
-                    return Err(CHUNK);
-                }
                 break;
             }
             body.extend(reader.take(size)?);
@@ -434,6 +466,23 @@ mod tests {
     }
 
     #[test]
+    fn odd_answers_that_bun_reads() {
+        let of = |head: &str| read(&format!("{head}\r\nContent-Length: 2\r\n\r\n{{}}")).map(|(status, reason, _)| (status, reason));
+        for (head, status, reason) in [
+            ("HTTP/1.1 200", 200, ""), ("HTTP/1.1 500 ", 500, ""), ("HTTP/1.1 500  Two  Sp ", 500, "Two  Sp "), ("HTTP/1.2 200 OK", 200, "OK"), ("HTTP/1.1 400 \u{e9}\tx", 400, "\u{e9}\tx"),
+            ("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early\r\nA: b\r\n\r\nHTTP/1.1 200 OK", 200, "OK"), ("HTTP/1.1 200 OK\nX: \u{e9}", 200, "OK"),
+            ("HTTP/1.1 200 OK\r\nContent-Length: 02", 200, "OK"), ("HTTP/1.1 200 OK\r\nContent-Encoding: Identity\r\nContent-Encoding:", 200, "OK"),
+        ] {
+            assert_eq!(of(head), Ok((status, reason.to_string())), "{head:?}");
+        }
+        let chunked = |rest: &str| read(&format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n{rest}")).map(|(_, _, body)| body);
+        for rest in ["\r\n3;a=\"b c\"\r\nabc\r\n0;z\r\n\r\n", "\r\n3\r\nabc\r\n0\r\nX: 1\r\n\r\n", "\r\n3\r\nabc\r\n0\r\n", "Content-Length: 99\r\n\r\n00000000003\r\nabc\r\n0\r\n\r\n"] {
+            assert_eq!(chunked(rest), Ok("abc".into()), "{rest:?}");
+        }
+        assert_eq!(read("HTTP/1.1 100 Continue\r\n\r\n"), Err(Broken::Closed));
+    }
+
+    #[test]
     fn the_headers() {
         let mut bytes = &b"HTTP/1.1 200 OK\r\nX-Winrpc-Version: \t0.2.0 \r\nx-winrpc-protocol:1\r\nX-Winrpc-Version:\r\nContent-Length: 2\r\n\r\n{}"[..];
         let headers = read_response(&mut bytes).map(|r| r.headers).unwrap();
@@ -444,12 +493,14 @@ mod tests {
     #[test]
     fn what_goes_back() {
         for raw in [
-            "", "HTTP/1.1 200 OK\r\n", "HTTP/2 200 OK\r\n\r\n", "HTTP/1.1 200\r\n\r\n", "HTTP/1.1 200 \r\n\r\n", "HTTP/1.1 302 Found\r\nLocation: /x\r\n\r\n",
+            "", "HTTP/1.1 200 OK\r\n", "HTTP/2 200 OK\r\n\r\n", "HTTP/1.1 200OK\r\n\r\n", "HTTP/1.1 20\r\n\r\n", "HTTP/1.1  200 OK\r\n\r\n", "\r\nHTTP/1.1 200 OK\r\n\r\n",
+            "HTTP/1.1 200 a\u{1}b\r\n\r\n", "HTTP/1.1 200 a\rb\r\n\r\n", "HTTP/1.1 200 OK\r\nA: b\u{7f}\r\n\r\n", "HTTP/1.1 200 OK\r\nA: b\rc\r\n\r\n", "HTTP/1.1 302 Found\r\nLocation: /x\r\n\r\n",
             "HTTP/1.1 101 Switching\r\n\r\n", "HTTP/1.1 600 Odd\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n", "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nab",
-            "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 1\r\n\r\na", "HTTP/1.1 200 OK\r\nBad Header: x\r\n\r\n", "HTTP/1.1 200 OK\r\n folded\r\n\r\n",
-            "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;x=1\r\nabc\r\n0\r\n\r\n",
-            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Length: 3\r\n\r\n3\r\nabc\r\n0\r\n\r\n", "HTTP/1.1 200 Ok\u{e9}\r\n\r\n",
-            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Trailer: 1\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab", "HTTP/1.1 200 OK\r\nContent-Encoding: identity\r\nContent-Encoding: br\r\n\r\n", "HTTP/1.1 200 OK\r\nBad Header: x\r\n\r\n", "HTTP/1.1 200 OK\r\n folded\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3 \r\nabc\r\n0\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabcd\r\n0\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\nabc\r\n0\r\n\r\n", "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 101 Switching\r\n\r\n",
+            "HTTP/1.1 100 Continue\r\nno header\r\n\r\nHTTP/1.1 200 OK\r\n\r\n",
         ] {
             assert!(read(raw).is_err(), "{raw:?}");
         }

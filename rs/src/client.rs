@@ -25,11 +25,14 @@
 //! terminal (there it is a prompt with line editing, the JavaScript's). As in the TypeScript every
 //! line is sent as soon as it is read, without waiting for the answer to the
 //! one before, and the answers are printed as they arrive. bun has at most
-//! 256 requests under way at a time, and so has this.
+//! 256 requests under way at a time, and so has this, or as many as the
+//! system gives it sockets and threads for: a line then waits for an answer
+//! to an earlier one, and none is left out (`send_lines`).
 
 use std::io::{IsTerminal, Read, Write as _};
 use std::net::TcpStream;
 use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use crate::args::{Action, AhkRepl, Lock};
 use crate::http::{self, Broken, Response};
@@ -253,8 +256,10 @@ fn ask(client: &Client, path: &str, body: Option<String>, mut out: Out<'_>) -> R
         Err(_) => return unread(out, path, "an answer that breaks off", None),
     };
     let text = decode(&bytes);
-    // `let data = {}; try { data = JSON.parse(txt) } catch {}`
-    let data = match json::parse_js(&text) {
+    // `let data = {}; try { data = JSON.parse(txt) } catch {}`. Of a 423 only
+    // text is written, of anything else JSON.
+    let parsed = if response.status == 423 { json::parse_to_write(&text) } else { json::parse_keeping_halves(&text) };
+    let data = match parsed {
         Ok(value) => value,
         Err(Fail::Invalid) => Json::Obj(Vec::new()),
         Err(Fail::Unsure) if !changes => return Err(HandBack),
@@ -345,86 +350,232 @@ pub fn ahk_repl(args: &AhkRepl, machine: &Machine) -> Result<Answer, HandBack> {
     };
     // Without a terminal as standard input `terminal:` is undefined, and
     // readline takes a terminal as standard output for one: it echoes.
-    if std::io::stdin().is_terminal() || machine.stdout_tty {
+    if std::io::stdin().is_terminal() || machine.stdout_tty || !stdin::readable() {
         return Err(HandBack);
     }
     check(&client, machine)?;
     machine.red()?;
     room_for_a_short_answer()?;
+    stdin::more_descriptors();
     // Whether the server is there, before a line is taken from standard input.
     let again = http::again(&http::connect(&client.url)?);
+
+    let (sender, answers) = sync_channel::<Said>(MAX_REQUESTS);
+    // Waits on standard input, so an answer that ends the program does not
+    // wait for the next line. Without this thread nothing has been read.
+    let reader = std::thread::Builder::new()
+        .spawn(move || send_lines(&mut std::io::stdin().lock(), client, &again, &on_a_thread, sender))
+        .map_err(|_| HandBack)?;
     out.answer.sent = true;
     js_fallback::commit();
 
-    let (sender, answers) = sync_channel::<Said>(MAX_REQUESTS);
-    let client = std::sync::Arc::new(client);
-    // Waits on standard input, so an answer that ends the program does not
-    // wait for the next line.
-    std::thread::spawn(move || {
-        let slots = std::sync::Arc::new((std::sync::Mutex::new(0_usize), std::sync::Condvar::new()));
-        let mut headers = client.headers.clone();
-        headers.push(("content-type", "text/plain".into()));
-        lines(&mut std::io::stdin().lock(), &mut |script| {
-            let (count, freed) = &*slots;
-            let mut under_way = count.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-            while *under_way >= MAX_REQUESTS {
-                under_way = freed.wait(under_way).unwrap_or_else(|poisoned| poisoned.into_inner());
-            }
-            *under_way += 1;
-            drop(under_way);
-            // Sent from here, so the lines reach the server in their order.
-            let sent = again().map(|mut stream| {
-                http::send(&mut stream, &client.url, &target(&client, "/ahk-eval"), &headers, Some(script));
-                stream
-            });
-            let (client, sender, slots) = (client.clone(), sender.clone(), slots.clone());
-            let wait = move || {
-                reply(&client, sent, &sender);
-                *slots.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) -= 1;
-                slots.1.notify_one();
-            };
-            std::thread::spawn(wait);
-        });
-    });
-
     // Until standard input has ended and every answer is in.
     let mut noted = false;
+    let mut code = 0;
     for said in answers {
         if let Some(notice) = said.notice.filter(|_| !noted) {
             noted = true;
             out.error(&notice)?;
             for write in out.answer.writes.drain(..) {
-                print(Stream::Err, &write.bytes);
+                let _ = print(Stream::Err, &write.bytes);
             }
         }
-        if let Some(text) = said.stdout {
-            print(Stream::Out, text.as_bytes());
-        }
-        if let Some(text) = said.stderr {
-            print(Stream::Err, text.as_bytes());
+        // `process.stdout.write` and `process.stderr.write`: when the reader
+        // has gone away the lines are sent all the same, and at the end bun
+        // reports the first failed write (in a code frame of this package's
+        // source) and exits with 1.
+        for (stream, text) in [(Stream::Out, said.stdout), (Stream::Err, said.stderr)] {
+            let Some(text) = text else { continue };
+            if let (Err(err), 0) = (print(stream, text.as_bytes()), code) {
+                code = 1;
+                let _ = print(Stream::Err, format!("error: cannot write the output of ahk-repl: {err}\n").as_bytes());
+            }
         }
         if let Some(code) = said.exit {
             return Ok(out.exit(code));
         }
     }
-    Ok(out.exit(0))
+    let ended = match reader.join() {
+        Ok(Ok(())) => return Ok(out.exit(code)),
+        Ok(Err(err)) => format!("cannot read standard input: {err}"),
+        Err(_) => "winrpc stopped reading standard input: a bug in its native client. WINRPC_NO_NATIVE=1 leaves ahk-repl to the JavaScript client.".to_string(),
+    };
+    let _ = print(Stream::Err, format!("error: {ended}\n").as_bytes());
+    Ok(out.exit(1))
 }
 
-/// A reader that has gone away is not an error.
-fn print(stream: Stream, bytes: &[u8]) {
-    let _ = match stream {
+/// The requests under way, and how many have ended.
+#[derive(Default)]
+struct UnderWay {
+    counts: Mutex<(usize, u64)>,
+    one_ended: Condvar,
+}
+
+impl UnderWay {
+    fn counts(&self) -> MutexGuard<'_, (usize, u64)> {
+        self.counts.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn wait<'a>(&self, counts: MutexGuard<'a, (usize, u64)>) -> MutexGuard<'a, (usize, u64)> {
+        self.one_ended.wait(counts).unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// One more, once there are fewer than bun has at most.
+    fn begin(self: &Arc<Self>) -> Slot {
+        let mut counts = self.counts();
+        while counts.0 >= MAX_REQUESTS {
+            counts = self.wait(counts);
+        }
+        counts.0 += 1;
+        Slot(self.clone())
+    }
+
+    /// Waits until one has ended since `ended` was counted; false when the
+    /// one that waits is the only one there is.
+    fn another_ended(&self, ended: u64) -> bool {
+        let mut counts = self.counts();
+        while counts.1 == ended {
+            if counts.0 <= 1 {
+                return false;
+            }
+            counts = self.wait(counts);
+        }
+        true
+    }
+}
+
+/// One request under way, until this is dropped.
+struct Slot(Arc<UnderWay>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        let mut counts = self.0.counts();
+        counts.0 -= 1;
+        counts.1 += 1;
+        drop(counts);
+        self.0.one_ended.notify_all();
+    }
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+
+fn on_a_thread(job: Job) -> std::io::Result<()> {
+    std::thread::Builder::new().spawn(job).map(drop)
+}
+
+/// Whether the system had no socket left for this process (or at all).
+fn no_socket_left(err: &std::io::Error) -> bool {
+    #[cfg(unix)]
+    const CODES: [i32; 3] = [libc::EMFILE, libc::ENFILE, libc::ENOBUFS];
+    // WSAEMFILE, WSAENOBUFS
+    #[cfg(windows)]
+    const CODES: [i32; 2] = [10024, 10055];
+    err.raw_os_error().is_some_and(|code| CODES.contains(&code))
+}
+
+/// Sends every line of `input`, in their order, each on a connection of its
+/// own from `connect`, and has `start` run what waits for its answer. No
+/// line is left out for want of a socket or a thread: without a socket it
+/// waits until a request before it has ended, and without a thread the
+/// answer is read here, before the next line is sent. (bun raises its limit
+/// of open files too; where the limit stays low, it reports the lines it
+/// has no socket for as failed.)
+fn send_lines(
+    input: &mut dyn Read,
+    client: Client,
+    connect: &dyn Fn() -> std::io::Result<TcpStream>,
+    start: &dyn Fn(Job) -> std::io::Result<()>,
+    sender: SyncSender<Said>,
+) -> std::io::Result<()> {
+    let client = Arc::new(client);
+    let under_way = Arc::new(UnderWay::default());
+    let mut headers = client.headers.clone();
+    headers.push(("content-type", "text/plain".into()));
+    lines(input, &mut |script| {
+        let slot = under_way.begin();
+        let connected = loop {
+            let ended = under_way.counts().1;
+            match connect() {
+                Err(err) if no_socket_left(&err) && under_way.another_ended(ended) => continue,
+                connected => break connected,
+            }
+        };
+        // Sent from here, so the lines reach the server in their order.
+        let sent = connected.map(|mut stream| {
+            http::send(&mut stream, &client.url, &target(&client, "/ahk-eval"), &headers, Some(script));
+            stream
+        });
+        let waiting = Arc::new(Mutex::new(Some((sent, slot))));
+        let wait = {
+            let (waiting, client, sender) = (waiting.clone(), client.clone(), sender.clone());
+            move || {
+                let taken = waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
+                if let Some((sent, slot)) = taken {
+                    reply(&client, sent, &sender);
+                    drop(slot);
+                }
+            }
+        };
+        if start(Box::new(wait.clone())).is_err() {
+            wait();
+        }
+    })
+}
+
+fn print(stream: Stream, bytes: &[u8]) -> std::io::Result<()> {
+    match stream {
         Stream::Out => {
             let mut stdout = std::io::stdout().lock();
             stdout.write_all(bytes).and_then(|()| stdout.flush())
         }
         Stream::Err => std::io::stderr().lock().write_all(bytes),
-    };
+    }
+}
+
+#[cfg(unix)]
+mod stdin {
+    /// Whether standard input can be read at all. A directory, or a file
+    /// open for writing only, cannot: what bun makes of those (an error
+    /// report, or waiting for ever) is left to it.
+    pub fn readable() -> bool {
+        // SAFETY: plain queries of the descriptor, `stat` is a local.
+        unsafe {
+            let flags = libc::fcntl(0, libc::F_GETFL);
+            let mut stat: libc::stat = std::mem::zeroed();
+            flags != -1 && flags & libc::O_ACCMODE != libc::O_WRONLY && libc::fstat(0, &mut stat) == 0 && stat.st_mode & libc::S_IFMT != libc::S_IFDIR
+        }
+    }
+
+    /// Raises the limit of open files, as bun does, to more than
+    /// `MAX_REQUESTS` need or as far as it goes (256 is common on macOS).
+    pub fn more_descriptors() {
+        const ENOUGH: libc::rlim_t = 1024;
+        // SAFETY: both calls take a pointer to a local.
+        unsafe {
+            let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 && limit.rlim_cur < ENOUGH {
+                limit.rlim_cur = ENOUGH.min(limit.rlim_max);
+                libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+            }
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod stdin {
+    pub fn readable() -> bool {
+        true
+    }
+
+    /// Windows has no such limit for sockets.
+    pub fn more_descriptors() {}
 }
 
 /// The lines of `input` as node's readline cuts them (\n, \r\n, \r, U+2028
 /// and U+2029; the last one without an end too), each `line.trim()`, but for
 /// the empty ones, which `ahk-repl` skips. Each as soon as its end is read.
-fn lines(input: &mut dyn Read, take: &mut dyn FnMut(&str)) {
+/// When reading fails, a line without its end is not taken.
+fn lines(input: &mut dyn Read, take: &mut dyn FnMut(&str)) -> std::io::Result<()> {
     let mut line: Vec<u8> = Vec::new();
     let mut end = |line: &mut Vec<u8>| {
         let text = String::from_utf8_lossy(line);
@@ -439,10 +590,11 @@ fn lines(input: &mut dyn Read, take: &mut dyn FnMut(&str)) {
         let n = match input.read(&mut buffer) {
             Ok(n) => n,
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(_) => 0,
+            Err(err) => return Err(err),
         };
         if n == 0 {
-            return end(&mut line);
+            end(&mut line);
+            return Ok(());
         }
         for &byte in &buffer[..n] {
             line.push(byte);
@@ -600,9 +752,79 @@ mod tests {
         let input = [input, b"\xffy\xe2\x80\nlast"].concat();
         for size in [1, 2, 3, 7, 1000] {
             let mut found = Vec::new();
-            lines(&mut Slow(&input, size), &mut |line| found.push(line.to_string()));
+            lines(&mut Slow(&input, size), &mut |line| found.push(line.to_string())).unwrap();
             assert_eq!(found, ["a b", "c", "d", "é", "x\u{85}", "\u{fffd}y\u{fffd}", "last"], "{size}");
         }
+    }
+
+    /// A stand-in on 127.0.0.1 that answers one request at a time, in the
+    /// order of the connections, and the scripts it was sent.
+    fn one_at_a_time(requests: usize) -> (Client, std::net::SocketAddr, std::thread::JoinHandle<Vec<String>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let mut got = Vec::new();
+            for _ in 0..requests {
+                let (mut stream, _) = listener.accept().unwrap();
+                let (mut request, mut buffer) = (String::new(), [0_u8; 4096]);
+                while !request.ends_with(';') {
+                    let n = stream.read(&mut buffer).unwrap();
+                    assert!(n > 0, "a request that breaks off: {request:?}");
+                    request.push_str(&String::from_utf8_lossy(&buffer[..n]));
+                }
+                got.push(request.rsplit("\r\n\r\n").next().unwrap().to_string());
+                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n{\"stdout\":\"x\"}").unwrap();
+            }
+            got
+        });
+        let client = Client { url: url::parse(&format!("http://{address}")).unwrap(), headers: Vec::new(), own: None };
+        (client, address, server)
+    }
+
+    fn scripts(count: usize) -> (Vec<String>, Vec<u8>) {
+        let scripts: Vec<String> = (0..count).map(|n| format!("Send {n};")).collect();
+        let input = scripts.join("\n").into_bytes();
+        (scripts, input)
+    }
+
+    type Start<'a> = &'a dyn Fn(Job) -> std::io::Result<()>;
+
+    #[test]
+    fn every_line_is_sent_when_threads_run_out() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        let (scripts, input) = scripts(300);
+        let no_thread = || std::io::Error::from(std::io::ErrorKind::WouldBlock);
+        let started = AtomicUsize::new(0);
+        let never: Start<'_> = &|_| Err(no_thread());
+        let at_times: Start<'_> = &|job| if started.fetch_add(1, SeqCst) % 7 < 5 { on_a_thread(job) } else { Err(no_thread()) };
+        for start in [&on_a_thread as Start<'_>, never, at_times] {
+            let (client, address, server) = one_at_a_time(scripts.len());
+            let (sender, answers) = sync_channel::<Said>(MAX_REQUESTS);
+            let printer = std::thread::spawn(move || answers.iter().collect::<Vec<Said>>());
+            send_lines(&mut &input[..], client, &move || TcpStream::connect(address), start, sender).unwrap();
+            assert_eq!(server.join().unwrap(), scripts);
+            let said = printer.join().unwrap();
+            assert_eq!(said.len(), scripts.len());
+            assert!(said.iter().all(|said| said.stdout.as_deref() == Some("x\n") && said.stderr.is_none()), "{said:?}");
+        }
+    }
+
+    #[test]
+    fn standard_input_that_cannot_be_read() {
+        /// Two lines, half of a third, and then an error.
+        struct Fails(bool);
+        impl Read for Fails {
+            fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+                if std::mem::replace(&mut self.0, true) {
+                    return Err(std::io::Error::other("no more"));
+                }
+                into[..10].copy_from_slice(b"a;\nb;\ncut;");
+                Ok(10)
+            }
+        }
+        let mut found = Vec::new();
+        let ended = lines(&mut Fails(false), &mut |line| found.push(line.to_string()));
+        assert_eq!((ended.unwrap_err().to_string().as_str(), found), ("no more", vec!["a;".to_string(), "b;".to_string()]));
     }
 
     #[test]

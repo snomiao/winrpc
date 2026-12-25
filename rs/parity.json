@@ -2348,42 +2348,12 @@
         "http://MOCKHOST"
       ],
       "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"Content-Encoding\",\"identity\"]]}}}"
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":false,\"lease\":null},\"headers\":[[\"Content-Encoding\",\"x-unknown\"]]}}}"
       },
       "after": [
         "sort -u <ROOT>/requests.log"
       ],
       "handback": "fetch decompresses; the binary does not"
-    },
-    {
-      "name": "lock: an empty reason phrase",
-      "args": [
-        "lock",
-        "--url",
-        "http://MOCKHOST"
-      ],
-      "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 500 \\r\\nContent-Length: 1\\r\\n\\r\\nx\"}}}"
-      },
-      "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "how bun reads an odd status line is not imitated"
-    },
-    {
-      "name": "lock: no reason phrase",
-      "args": [
-        "lock",
-        "--url",
-        "http://MOCKHOST"
-      ],
-      "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 500\\r\\nContent-Length: 1\\r\\n\\r\\nx\"}}}"
-      },
-      "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "how bun reads an odd status line is not imitated"
     },
     {
       "name": "lock: a status of 600",
@@ -2439,9 +2409,8 @@
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"body\":\"{\\\"s\\\":\\\"\\\\ud800\\\"}\"}}}"
       },
       "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "a string with half a surrogate pair is not held"
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock: a byte order mark",
@@ -2532,21 +2501,6 @@
         "sort -u <ROOT>/requests.log"
       ],
       "handback": "how bun reads an odd header is not imitated"
-    },
-    {
-      "name": "lock: a 1xx before the answer",
-      "args": [
-        "lock",
-        "--url",
-        "http://MOCKHOST"
-      ],
-      "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 100 Continue\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 2\\r\\n\\r\\n{}\"}}}"
-      },
-      "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "an interim answer is not imitated"
     },
     {
       "name": "lock: http_proxy",
@@ -5101,6 +5055,119 @@
       "after": [
         "sort <ROOT>/requests.log"
       ]
+    },
+    {
+      "name": "ahk-repl: 300 lines, in their order",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}},\"serial\":true}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\nSend 100\nSend 101\nSend 102\nSend 103\nSend 104\nSend 105\nSend 106\nSend 107\nSend 108\nSend 109\nSend 110\nSend 111\nSend 112\nSend 113\nSend 114\nSend 115\nSend 116\nSend 117\nSend 118\nSend 119\nSend 120\nSend 121\nSend 122\nSend 123\nSend 124\nSend 125\nSend 126\nSend 127\nSend 128\nSend 129\nSend 130\nSend 131\nSend 132\nSend 133\nSend 134\nSend 135\nSend 136\nSend 137\nSend 138\nSend 139\nSend 140\nSend 141\nSend 142\nSend 143\nSend 144\nSend 145\nSend 146\nSend 147\nSend 148\nSend 149\nSend 150\nSend 151\nSend 152\nSend 153\nSend 154\nSend 155\nSend 156\nSend 157\nSend 158\nSend 159\nSend 160\nSend 161\nSend 162\nSend 163\nSend 164\nSend 165\nSend 166\nSend 167\nSend 168\nSend 169\nSend 170\nSend 171\nSend 172\nSend 173\nSend 174\nSend 175\nSend 176\nSend 177\nSend 178\nSend 179\nSend 180\nSend 181\nSend 182\nSend 183\nSend 184\nSend 185\nSend 186\nSend 187\nSend 188\nSend 189\nSend 190\nSend 191\nSend 192\nSend 193\nSend 194\nSend 195\nSend 196\nSend 197\nSend 198\nSend 199\nSend 200\nSend 201\nSend 202\nSend 203\nSend 204\nSend 205\nSend 206\nSend 207\nSend 208\nSend 209\nSend 210\nSend 211\nSend 212\nSend 213\nSend 214\nSend 215\nSend 216\nSend 217\nSend 218\nSend 219\nSend 220\nSend 221\nSend 222\nSend 223\nSend 224\nSend 225\nSend 226\nSend 227\nSend 228\nSend 229\nSend 230\nSend 231\nSend 232\nSend 233\nSend 234\nSend 235\nSend 236\nSend 237\nSend 238\nSend 239\nSend 240\nSend 241\nSend 242\nSend 243\nSend 244\nSend 245\nSend 246\nSend 247\nSend 248\nSend 249\nSend 250\nSend 251\nSend 252\nSend 253\nSend 254\nSend 255\nSend 256\nSend 257\nSend 258\nSend 259\nSend 260\nSend 261\nSend 262\nSend 263\nSend 264\nSend 265\nSend 266\nSend 267\nSend 268\nSend 269\nSend 270\nSend 271\nSend 272\nSend 273\nSend 274\nSend 275\nSend 276\nSend 277\nSend 278\nSend 279\nSend 280\nSend 281\nSend 282\nSend 283\nSend 284\nSend 285\nSend 286\nSend 287\nSend 288\nSend 289\nSend 290\nSend 291\nSend 292\nSend 293\nSend 294\nSend 295\nSend 296\nSend 297\nSend 298\nSend 299\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: 600 lines under a soft limit of 256 open files",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}},\"serial\":true,\"nofile\":256}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\nSend 100\nSend 101\nSend 102\nSend 103\nSend 104\nSend 105\nSend 106\nSend 107\nSend 108\nSend 109\nSend 110\nSend 111\nSend 112\nSend 113\nSend 114\nSend 115\nSend 116\nSend 117\nSend 118\nSend 119\nSend 120\nSend 121\nSend 122\nSend 123\nSend 124\nSend 125\nSend 126\nSend 127\nSend 128\nSend 129\nSend 130\nSend 131\nSend 132\nSend 133\nSend 134\nSend 135\nSend 136\nSend 137\nSend 138\nSend 139\nSend 140\nSend 141\nSend 142\nSend 143\nSend 144\nSend 145\nSend 146\nSend 147\nSend 148\nSend 149\nSend 150\nSend 151\nSend 152\nSend 153\nSend 154\nSend 155\nSend 156\nSend 157\nSend 158\nSend 159\nSend 160\nSend 161\nSend 162\nSend 163\nSend 164\nSend 165\nSend 166\nSend 167\nSend 168\nSend 169\nSend 170\nSend 171\nSend 172\nSend 173\nSend 174\nSend 175\nSend 176\nSend 177\nSend 178\nSend 179\nSend 180\nSend 181\nSend 182\nSend 183\nSend 184\nSend 185\nSend 186\nSend 187\nSend 188\nSend 189\nSend 190\nSend 191\nSend 192\nSend 193\nSend 194\nSend 195\nSend 196\nSend 197\nSend 198\nSend 199\nSend 200\nSend 201\nSend 202\nSend 203\nSend 204\nSend 205\nSend 206\nSend 207\nSend 208\nSend 209\nSend 210\nSend 211\nSend 212\nSend 213\nSend 214\nSend 215\nSend 216\nSend 217\nSend 218\nSend 219\nSend 220\nSend 221\nSend 222\nSend 223\nSend 224\nSend 225\nSend 226\nSend 227\nSend 228\nSend 229\nSend 230\nSend 231\nSend 232\nSend 233\nSend 234\nSend 235\nSend 236\nSend 237\nSend 238\nSend 239\nSend 240\nSend 241\nSend 242\nSend 243\nSend 244\nSend 245\nSend 246\nSend 247\nSend 248\nSend 249\nSend 250\nSend 251\nSend 252\nSend 253\nSend 254\nSend 255\nSend 256\nSend 257\nSend 258\nSend 259\nSend 260\nSend 261\nSend 262\nSend 263\nSend 264\nSend 265\nSend 266\nSend 267\nSend 268\nSend 269\nSend 270\nSend 271\nSend 272\nSend 273\nSend 274\nSend 275\nSend 276\nSend 277\nSend 278\nSend 279\nSend 280\nSend 281\nSend 282\nSend 283\nSend 284\nSend 285\nSend 286\nSend 287\nSend 288\nSend 289\nSend 290\nSend 291\nSend 292\nSend 293\nSend 294\nSend 295\nSend 296\nSend 297\nSend 298\nSend 299\nSend 300\nSend 301\nSend 302\nSend 303\nSend 304\nSend 305\nSend 306\nSend 307\nSend 308\nSend 309\nSend 310\nSend 311\nSend 312\nSend 313\nSend 314\nSend 315\nSend 316\nSend 317\nSend 318\nSend 319\nSend 320\nSend 321\nSend 322\nSend 323\nSend 324\nSend 325\nSend 326\nSend 327\nSend 328\nSend 329\nSend 330\nSend 331\nSend 332\nSend 333\nSend 334\nSend 335\nSend 336\nSend 337\nSend 338\nSend 339\nSend 340\nSend 341\nSend 342\nSend 343\nSend 344\nSend 345\nSend 346\nSend 347\nSend 348\nSend 349\nSend 350\nSend 351\nSend 352\nSend 353\nSend 354\nSend 355\nSend 356\nSend 357\nSend 358\nSend 359\nSend 360\nSend 361\nSend 362\nSend 363\nSend 364\nSend 365\nSend 366\nSend 367\nSend 368\nSend 369\nSend 370\nSend 371\nSend 372\nSend 373\nSend 374\nSend 375\nSend 376\nSend 377\nSend 378\nSend 379\nSend 380\nSend 381\nSend 382\nSend 383\nSend 384\nSend 385\nSend 386\nSend 387\nSend 388\nSend 389\nSend 390\nSend 391\nSend 392\nSend 393\nSend 394\nSend 395\nSend 396\nSend 397\nSend 398\nSend 399\nSend 400\nSend 401\nSend 402\nSend 403\nSend 404\nSend 405\nSend 406\nSend 407\nSend 408\nSend 409\nSend 410\nSend 411\nSend 412\nSend 413\nSend 414\nSend 415\nSend 416\nSend 417\nSend 418\nSend 419\nSend 420\nSend 421\nSend 422\nSend 423\nSend 424\nSend 425\nSend 426\nSend 427\nSend 428\nSend 429\nSend 430\nSend 431\nSend 432\nSend 433\nSend 434\nSend 435\nSend 436\nSend 437\nSend 438\nSend 439\nSend 440\nSend 441\nSend 442\nSend 443\nSend 444\nSend 445\nSend 446\nSend 447\nSend 448\nSend 449\nSend 450\nSend 451\nSend 452\nSend 453\nSend 454\nSend 455\nSend 456\nSend 457\nSend 458\nSend 459\nSend 460\nSend 461\nSend 462\nSend 463\nSend 464\nSend 465\nSend 466\nSend 467\nSend 468\nSend 469\nSend 470\nSend 471\nSend 472\nSend 473\nSend 474\nSend 475\nSend 476\nSend 477\nSend 478\nSend 479\nSend 480\nSend 481\nSend 482\nSend 483\nSend 484\nSend 485\nSend 486\nSend 487\nSend 488\nSend 489\nSend 490\nSend 491\nSend 492\nSend 493\nSend 494\nSend 495\nSend 496\nSend 497\nSend 498\nSend 499\nSend 500\nSend 501\nSend 502\nSend 503\nSend 504\nSend 505\nSend 506\nSend 507\nSend 508\nSend 509\nSend 510\nSend 511\nSend 512\nSend 513\nSend 514\nSend 515\nSend 516\nSend 517\nSend 518\nSend 519\nSend 520\nSend 521\nSend 522\nSend 523\nSend 524\nSend 525\nSend 526\nSend 527\nSend 528\nSend 529\nSend 530\nSend 531\nSend 532\nSend 533\nSend 534\nSend 535\nSend 536\nSend 537\nSend 538\nSend 539\nSend 540\nSend 541\nSend 542\nSend 543\nSend 544\nSend 545\nSend 546\nSend 547\nSend 548\nSend 549\nSend 550\nSend 551\nSend 552\nSend 553\nSend 554\nSend 555\nSend 556\nSend 557\nSend 558\nSend 559\nSend 560\nSend 561\nSend 562\nSend 563\nSend 564\nSend 565\nSend 566\nSend 567\nSend 568\nSend 569\nSend 570\nSend 571\nSend 572\nSend 573\nSend 574\nSend 575\nSend 576\nSend 577\nSend 578\nSend 579\nSend 580\nSend 581\nSend 582\nSend 583\nSend 584\nSend 585\nSend 586\nSend 587\nSend 588\nSend 589\nSend 590\nSend 591\nSend 592\nSend 593\nSend 594\nSend 595\nSend 596\nSend 597\nSend 598\nSend 599\n",
+      "tty": false,
+      "skip": {
+        "win32": "no such limit on Windows"
+      },
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: nobody reads standard output",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}},\"hangup\":\"stdout\"}"
+      },
+      "stdin": "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
+      "tty": false,
+      "normalize": [
+        [
+          "^[^]*(EPIPE|Broken pipe|pipe is being closed|pipe has been ended)[^]*$",
+          "(the failed write)\n"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: nobody reads standard error",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"stderr\":\"warn\"}}},\"hangup\":\"stderr\"}"
+      },
+      "stdin": "MsgBox 1\nMsgBox 2\n",
+      "tty": false,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: standard input is a directory",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}},\"stdin\":\"directory\"}"
+      },
+      "stdin": "",
+      "skip": {
+        "win32": "Windows opens no directory as a file"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ],
+      "handback": "what cannot be read is bun's to report"
     },
     {
       "name": "ahk-repl: a long line",
@@ -8075,6 +8142,771 @@
       },
       "after": [
         "sort -u <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no reason phrase, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no reason phrase, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no reason phrase, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: an empty reason phrase, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: an empty reason phrase, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: an empty reason phrase, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 without a reason phrase, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 500\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 without a reason phrase, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 500\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 without a reason phrase, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 500\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 with an empty reason phrase, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 500 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 with an empty reason phrase, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 500 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a 500 with an empty reason phrase, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 500 \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a reason phrase with odd spaces and letters, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 500  Zwei  é \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a reason phrase with odd spaces and letters, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 500  Zwei  é \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a reason phrase with odd spaces and letters, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 500  Zwei  é \\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 100 Continue first, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 100 Continue\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 100 Continue first, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 100 Continue\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 100 Continue first, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 100 Continue\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 103 Early Hints first, twice, with headers, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 103 Early Hints first, twice, with headers, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: 103 Early Hints first, twice, with headers, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 103 Early Hints\\r\\nLink: </x>\\r\\nX-Winrpc-Protocol: 0\\r\\n\\r\\nHTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a header beyond ASCII, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nVia: café 鍵\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a header beyond ASCII, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nVia: café 鍵\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: a header beyond ASCII, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nVia: café 鍵\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Length given twice, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Length given twice, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Length given twice, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 39\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Encoding: identity, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Encoding: identity\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Encoding: identity, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Encoding: identity\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: Content-Encoding: identity, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Encoding: identity\\r\\nContent-Length: 39\\r\\n\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunk extensions, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27;a=\\\"b c\\\"\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0;z\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunk extensions, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27;a=\\\"b c\\\"\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0;z\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunk extensions, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27;a=\\\"b c\\\"\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0;z\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: trailers, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\nX-Winrpc-Protocol: 0\\r\\nB: c\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: trailers, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\nX-Winrpc-Protocol: 0\\r\\nB: c\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: trailers, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\nX-Winrpc-Protocol: 0\\r\\nB: c\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no line end after the last chunk, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no line end after the last chunk, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: no line end after the last chunk, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunks and a Content-Length, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 3\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunks and a Content-Length, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 3\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: chunks and a Content-Length, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 3\\r\\nTransfer-Encoding: chunked\\r\\n\\r\\n27\\r\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\\r\\n0\\r\\n\\r\\n\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: lines that end in LF alone, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\nContent-Length: 39\\n\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: lines that end in LF alone, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\nContent-Length: 39\\n\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: lines that end in LF alone, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\nContent-Length: 39\\n\\n{\\\"ok\\\":true,\\\"stdout\\\":\\\"hi\\\",\\\"lease\\\":\\\"abc\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 200 OK\\r\\n\\r\\n{\\\"stdout\\\":\\\"a\\\\ud800b\\\",\\\"\\\\udc00\\\":1}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 200 OK\\r\\n\\r\\n{\\\"stdout\\\":\\\"a\\\\ud800b\\\",\\\"\\\\udc00\\\":1}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\n\\r\\n{\\\"stdout\\\":\\\"a\\\\ud800b\\\",\\\"\\\\udc00\\\":1}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair in a 423, lock",
+      "args": [
+        "lock",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"raw\":\"HTTP/1.1 423 Locked\\r\\n\\r\\n{\\\"holder\\\":\\\"a\\\\ud800b\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair in a 423, lock acquire",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"raw\":\"HTTP/1.1 423 Locked\\r\\n\\r\\n{\\\"holder\\\":\\\"a\\\\ud800b\\\"}\"}},\"files\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "an odd answer: half a surrogate pair in a 423, ahk-repl",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 423 Locked\\r\\n\\r\\n{\\\"holder\\\":\\\"a\\\\ud800b\\\"}\"}},\"files\":true}"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
       ]
     },
     {

@@ -50,21 +50,27 @@ const MAX_DEPTH: usize = 256;
 
 /// `JSON.parse(text)`
 pub fn parse_js(text: &str) -> Result<Json, Fail> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0, lenient: false, duplicates: true, halves: false };
-    reader.space()?;
-    let value = reader.value(0)?;
-    reader.space()?;
-    if reader.at == reader.text.len() {
-        Ok(value)
-    } else {
-        Err(Fail::Invalid)
+    parse(text, Halves::Unsure)
+}
+
+/// `JSON.parse(text)` of what `stringify_js` is going to write: half of a
+/// surrogate pair is kept as `HALF` and its four hex digits, which
+/// `stringify_js` writes as the escape JSON.stringify gives it.
+pub fn parse_keeping_halves(text: &str) -> Result<Json, Fail> {
+    if text.contains(HALF) || text.to_ascii_lowercase().contains("\\ufdd0") {
+        return Err(Fail::Unsure);
     }
+    parse(text, Halves::Kept)
 }
 
 /// `JSON.parse(text)` of what is only going to be written out as UTF-8:
 /// half of a surrogate pair is U+FFFD, which is what UTF-8 makes of it.
 pub fn parse_to_write(text: &str) -> Result<Json, Fail> {
-    let mut reader = Reader { text: text.as_bytes(), at: 0, lenient: false, duplicates: true, halves: true };
+    parse(text, Halves::Replaced)
+}
+
+fn parse(text: &str, halves: Halves) -> Result<Json, Fail> {
+    let mut reader = Reader { text: text.as_bytes(), at: 0, lenient: false, duplicates: true, halves };
     reader.space()?;
     let value = reader.value(0)?;
     reader.space()?;
@@ -81,7 +87,7 @@ pub fn parse_file(text: &str, lenient: bool) -> Option<Json> {
     if text.starts_with('\u{feff}') {
         return None;
     }
-    let mut reader = Reader { text: text.as_bytes(), at: 0, lenient, duplicates: false, halves: false };
+    let mut reader = Reader { text: text.as_bytes(), at: 0, lenient, duplicates: false, halves: Halves::Unsure };
     reader.space().ok()?;
     let value = reader.value(0).ok()?;
     reader.space().ok()?;
@@ -94,9 +100,22 @@ struct Reader<'a> {
     lenient: bool,
     /// Whether a key may appear twice in an object (`JSON.parse` allows it).
     duplicates: bool,
-    /// Whether half of a surrogate pair is U+FFFD, rather than Unsure.
-    halves: bool,
+    halves: Halves,
 }
+
+/// What half of a surrogate pair is read as, which a Rust string cannot hold.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Halves {
+    /// `Fail::Unsure`
+    Unsure,
+    /// U+FFFD
+    Replaced,
+    /// `HALF` and the four hex digits
+    Kept,
+}
+
+/// A code point Unicode keeps out of texts.
+const HALF: char = '\u{fdd0}';
 
 type R<T> = Result<T, Fail>;
 
@@ -301,13 +320,17 @@ impl Reader<'_> {
                         b'u' => {
                             let unit = self.hex4()?;
                             let code = match unit {
-                                0xd800..=0xdfff if self.halves => {
+                                0xd800..=0xdfff if self.halves != Halves::Unsure => {
                                     let after = self.at;
                                     let low = if unit < 0xdc00 && self.eat(b'\\') && self.eat(b'u') { self.hex4().unwrap_or(0) } else { 0 };
                                     if (0xdc00..=0xdfff).contains(&low) {
                                         0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00)
                                     } else {
                                         self.at = after;
+                                        if self.halves == Halves::Kept {
+                                            out.push_str(&format!("{HALF}{unit:04x}"));
+                                            continue;
+                                        }
                                         0xfffd
                                     }
                                 }
@@ -468,6 +491,12 @@ pub fn stringify_js(value: &Json) -> Result<String, Fail> {
     Ok(out)
 }
 
+/// A string of an answer, with the halves `parse_keeping_halves` kept as
+/// JSON.stringify writes them: `\ud800`.
+fn as_text(text: &str) -> String {
+    stringify_str(text).replace(HALF, "\\u")
+}
+
 fn indent(out: &mut String, level: usize) {
     out.push('\n');
     for _ in 0..level {
@@ -480,7 +509,7 @@ fn write_value(value: &Json, level: usize, out: &mut String) -> Result<(), Fail>
         Json::Null => out.push_str("null"),
         Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         Json::Num(_) => out.push_str(&finite(number(value)?)),
-        Json::Str(s) => out.push_str(&stringify_str(s)),
+        Json::Str(s) => out.push_str(&as_text(s)),
         Json::Arr(items) => {
             if items.is_empty() {
                 out.push_str("[]");
@@ -509,7 +538,7 @@ fn write_value(value: &Json, level: usize, out: &mut String) -> Result<(), Fail>
                     out.push(',');
                 }
                 indent(out, level + 1);
-                out.push_str(&stringify_str(key));
+                out.push_str(&as_text(key));
                 out.push_str(": ");
                 write_value(item, level + 1, out)?;
             }
@@ -589,6 +618,19 @@ mod tests {
             assert_eq!(parse_to_write(text), Ok(Json::Str(read.into())), "{text}");
         }
         assert_eq!(parse_to_write(r#""\ud800\u12""#), Err(Fail::Invalid));
+    }
+
+    #[test]
+    fn halves_of_a_pair_as_json_stringify_writes_them() {
+        for (text, shown) in [
+            (r#""\ud800""#, r#""\ud800""#), (r#""a\uDC00b""#, r#""a\udc00b""#), (r#""\ud83d\ude00""#, "\"\u{1f600}\""), (r#""\ud800\ud83d\ude00""#, "\"\\ud800\u{1f600}\""),
+            (r#""\ud800\u0041""#, r#""\ud800A""#), (r#""\udc00\ud800""#, r#""\udc00\ud800""#), (r#"{"\ud800":1,"\ud801":2,"\ud800":3}"#, "{\n  \"\\ud800\": 3,\n  \"\\ud801\": 2\n}"),
+        ] {
+            assert_eq!(parse_keeping_halves(text).and_then(|value| stringify_js(&value)), Ok(shown.into()), "{text}");
+        }
+        for text in ["\"\u{fdd0}\"", r#""\uFDD0d800""#] {
+            assert_eq!(parse_keeping_halves(text), Err(Fail::Unsure), "{text}");
+        }
     }
 
     #[test]

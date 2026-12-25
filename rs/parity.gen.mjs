@@ -14,6 +14,9 @@
 //
 // A case marked "handback" is meant to reach the JavaScript (on every
 // system, or on those it names); the others are answered by the binary.
+// The order of requests is compared where the stand-in takes them one at a
+// time ("serial"); elsewhere the log is sorted, as connections opened at
+// once are not served in one order.
 // A case whose binary hands a GET back after making it is asked twice: its
 // log is compared as `sort -u`, which says which requests were made, not
 // how many.
@@ -263,13 +266,11 @@ add("lock: the longest secret is masked first", ["lock", "--url", "http://fake-u
 // hands back, and the JavaScript asks again.
 const twice = (name, args, mock, back, o = {}) => add(name, args, { mock, back, twice: true, ...o });
 twice("lock: a redirect", ["lock", "--url", URL], { routes: { "GET /lock": { status: 302, headers: [["Location", "/moved/lock"]] }, "GET /moved/lock": { status: 200, json: UNLOCKED } } }, "fetch follows redirects; the binary does not");
-twice("lock: a Content-Encoding", ["lock", "--url", URL], lockAnswer({ status: 200, json: UNLOCKED, headers: [["Content-Encoding", "identity"]] }), "fetch decompresses; the binary does not");
-twice("lock: an empty reason phrase", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 500 \r\nContent-Length: 1\r\n\r\nx" }), "how bun reads an odd status line is not imitated");
-twice("lock: no reason phrase", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 500\r\nContent-Length: 1\r\n\r\nx" }), "how bun reads an odd status line is not imitated");
+twice("lock: a Content-Encoding", ["lock", "--url", URL], lockAnswer({ status: 200, json: UNLOCKED, headers: [["Content-Encoding", "x-unknown"]] }), "fetch decompresses; the binary does not");
 twice("lock: a status of 600", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 600 Odd\r\nContent-Length: 1\r\n\r\nx" }), "a status outside 200-599 is not imitated");
 add("lock: a fraction in the answer", ["lock", "--url", URL], { mock: ok({ ...BUSY, expiresIn: 59000.5 }) });
 add("lock: numbers beyond integers", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: '{"n":[18014398509481985,1e21,1e-7,0.1,5e-324,1.7976931348623157e308,123456789012345680000,-2.5e-9]}' }) });
-twice("lock: a lone surrogate", ["lock", "--url", URL], lockAnswer({ status: 200, body: '{"s":"\\ud800"}' }), "a string with half a surrogate pair is not held");
+add("lock: a lone surrogate", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: '{"s":"\\ud800"}' }) });
 add("lock: a byte order mark", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: "﻿{}" }) });
 twice("lock: 423 with a holder JavaScript cannot print", ["lock", "--url", URL], lockAnswer({ status: 423, json: { holder: { toString: "x" } } }), "String() throws, and yargs reports it");
 add("lock: the connection is closed without an answer", ["lock", "--url", URL], { mock: lockAnswer({ drop: true }), twice: true, normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]] });
@@ -280,7 +281,6 @@ twice("lock: a body shorter than its length", ["lock", "--url", URL], lockAnswer
   normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""]],
 });
 twice("lock: a header line that is not one", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nnot a header\r\nContent-Length: 2\r\n\r\n{}" }), "how bun reads an odd header is not imitated", { tty: ADDRESS_SHOWN });
-twice("lock: a 1xx before the answer", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}" }), "an interim answer is not imitated");
 
 // Where the binary goes back before it asks.
 add("lock: http_proxy", ["lock", "--url", URL], { mock: ok(UNLOCKED), env: { http_proxy: "http://127.0.0.1:9" }, back: "fetch may go through a proxy", tty: ADDRESS_SHOWN });
@@ -484,6 +484,20 @@ repl("CRLF, CR and the separators of Unicode", "a1\r\nb2\rc3\u2028d4\u2029e5\r\n
 repl("a byte order mark and odd spaces", "\ufeffa1\u00a0\n\u3000\nb\u0085\n\tc 3\u000b\n", EVAL_OK);
 repl("letters beyond ASCII", "MsgBox \u00e9\u9375\ud83d\ude00\n", EVAL_OK);
 repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join(""), EVAL_OK, { tty: MANY_LINES });
+// One at a time, so that the log says the order; more than bun has under way
+// at once (256), and more than the soft limit of open files that is usual on
+// macOS lets a process have sockets, unless it raises it.
+const serial = { ...EVAL_OK, serial: true };
+repl("300 lines, in their order", Array.from({ length: 300 }, (_, i) => `Send ${i}\n`).join(""), serial, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+repl("600 lines under a soft limit of 256 open files", Array.from({ length: 600 }, (_, i) => `Send ${i}\n`).join(""), { ...serial, nofile: 256 }, {
+  tty: MANY_LINES, after: [LOG], timeout: 60000, skip: { win32: "no such limit on Windows" },
+});
+// Every line is sent all the same, and the exit code is 1. bun's report is a
+// code frame of this package's source, the binary's one line of its own.
+const HUNG_UP = [["^[^]*(EPIPE|Broken pipe|pipe is being closed|pipe has been ended)[^]*$", "(the failed write)\n"]];
+repl("nobody reads standard output", "MsgBox 1\nMsgBox 2\nMsgBox 3\n", { ...EVAL_OK, hangup: "stdout" }, { tty: MANY_LINES, normalize: HUNG_UP });
+repl("nobody reads standard error", "MsgBox 1\nMsgBox 2\n", { ...evals({ json: { stderr: "warn" } }), hangup: "stderr" }, { tty: MANY_LINES });
+repl("standard input is a directory", "", { ...EVAL_OK, stdin: "directory" }, { back: "what cannot be read is bun's to report", skip: { win32: "Windows opens no directory as a file" } });
 repl("a long line", `x${"0".repeat(100000)}\n`, EVAL_OK);
 repl("an empty stdin", "", EVAL_OK);
 repl("blank lines only", "\n \r\n\t\n", EVAL_OK);
@@ -736,6 +750,37 @@ raw("404 with the reason OK", "HTTP/1.1 404 OK\r\nContent-Length: 3\r\n\r\nabc")
 raw("a body of CR LF only", "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n\r\n");
 raw("a 401 with Basic and a CRLF body", "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"winrpc\"\r\nContent-Length: 9\r\n\r\nline\r\nend");
 verify("lock: the token in a reason phrase is masked", ["lock", "--url", URL], { mock: lockAnswer({ status: 503, reason: `Down ${FAKE}`, body: "x" }), env: { WINRPC_TOKEN: FAKE }, twice: true });
+
+// Answers no winrpc server gives, but a server in front of one may. All of
+// them are read by the binary for a GET and, where it cannot ask again, for
+// lock acquire and ahk-repl.
+const ANSWER = '{"ok":true,"stdout":"hi","lease":"abc"}';
+const HEX = ANSWER.length.toString(16);
+const said = (head, body = `Content-Length: ${ANSWER.length}\r\n\r\n${ANSWER}`) => `${head}${body}`;
+const chunked = (rest) => `HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n${HEX}${rest}`;
+for (const [what, text] of [
+  ["no reason phrase", said("HTTP/1.1 200\r\n")],
+  ["an empty reason phrase", said("HTTP/1.1 200 \r\n")],
+  ["a 500 without a reason phrase", said("HTTP/1.1 500\r\n")],
+  ["a 500 with an empty reason phrase", said("HTTP/1.1 500 \r\n")],
+  ["a reason phrase with odd spaces and letters", said("HTTP/1.1 500  Zwei  \u00e9 \r\n")],
+  ["100 Continue first", said("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n")],
+  ["103 Early Hints first, twice, with headers", said("HTTP/1.1 103 Early Hints\r\nLink: </x>\r\nX-Winrpc-Protocol: 0\r\n\r\n".repeat(2) + "HTTP/1.1 200 OK\r\n")],
+  ["a header beyond ASCII", said("HTTP/1.1 200 OK\r\nVia: caf\u00e9 \u9375\r\n")],
+  ["Content-Length given twice", said(`HTTP/1.1 200 OK\r\nContent-Length: ${ANSWER.length}\r\n`)],
+  ["Content-Encoding: identity", said("HTTP/1.1 200 OK\r\nContent-Encoding: identity\r\n")],
+  ["chunk extensions", chunked(`;a="b c"\r\n${ANSWER}\r\n0;z\r\n\r\n`)],
+  ["trailers", chunked(`\r\n${ANSWER}\r\n0\r\nX-Winrpc-Protocol: 0\r\nB: c\r\n\r\n`)],
+  ["no line end after the last chunk", chunked(`\r\n${ANSWER}\r\n0\r\n`)],
+  ["chunks and a Content-Length", chunked(`\r\n${ANSWER}\r\n0\r\n\r\n`).replace("\r\n", "\r\nContent-Length: 3\r\n")],
+  ["lines that end in LF alone", said("HTTP/1.1 200 OK\r\n").replaceAll("\r\n", "\n")],
+  ["half a surrogate pair", `HTTP/1.1 200 OK\r\n\r\n{"stdout":"a\\ud800b","\\udc00":1}`],
+  ["half a surrogate pair in a 423", `HTTP/1.1 423 Locked\r\n\r\n{"holder":"a\\ud800b"}`],
+]) {
+  add(`an odd answer: ${what}, lock`, ["lock", "--url", URL], { mock: inFiles(lockAnswer({ raw: text })) });
+  add(`an odd answer: ${what}, lock acquire`, ["lock", "acquire", "--owner", "x", "--url", URL], { mock: inFiles(post("/lock/acquire", { raw: text })) });
+  add(`an odd answer: ${what}, ahk-repl`, ["ahk-repl", URL], { mock: inFiles(evals({ raw: text })), stdin: "MsgBox 1\n" });
+}
 
 const body = (name, text, o = {}) => {
   const { status = 200, files = status === 423, ...rest } = o;

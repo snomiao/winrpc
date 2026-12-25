@@ -71,6 +71,61 @@ pub fn certain(writes: &[Write]) -> bool {
     })
 }
 
+/// Writes all of it, however long the reader takes. Also where the stream is
+/// non-blocking, as whoever else has it open (a shell, node) may have made
+/// it: what does not go in then waits, where Rust's own `write_all` gives up
+/// with an error half way. bun waits as well.
+#[cfg(unix)]
+pub fn print(stream: Stream, mut bytes: &[u8]) -> std::io::Result<()> {
+    let fd = match stream {
+        Stream::Out => 1,
+        Stream::Err => 2,
+    };
+    while !bytes.is_empty() {
+        // SAFETY: the pointer and the length are those of a slice.
+        let wrote = unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len().min(1 << 30)) };
+        if wrote >= 0 {
+            bytes = &bytes[wrote as usize..];
+            continue;
+        }
+        let err = std::io::Error::last_os_error();
+        match err.kind() {
+            std::io::ErrorKind::Interrupted => {}
+            std::io::ErrorKind::WouldBlock => wait_for(fd, libc::POLLOUT)?,
+            // Closed: as Rust's own standard output, into nothing.
+            _ if err.raw_os_error() == Some(libc::EBADF) => return Ok(()),
+            _ => return Err(err),
+        }
+    }
+    Ok(())
+}
+
+/// Waits until the descriptor is ready, or a call would say what is wrong.
+#[cfg(unix)]
+pub fn wait_for(fd: i32, events: libc::c_short) -> std::io::Result<()> {
+    let mut poll = libc::pollfd { fd, events, revents: 0 };
+    // SAFETY: one pollfd, a local.
+    while unsafe { libc::poll(&mut poll, 1, -1) } == -1 {
+        let err = std::io::Error::last_os_error();
+        if err.kind() != std::io::ErrorKind::Interrupted {
+            return Err(err);
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn print(stream: Stream, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    match stream {
+        Stream::Out => {
+            let mut stdout = std::io::stdout().lock();
+            stdout.write_all(bytes).and_then(|()| stdout.flush())
+        }
+        Stream::Err => std::io::stderr().lock().write_all(bytes),
+    }
+}
+
 #[cfg(unix)]
 mod os {
     use std::fs::{File, Metadata};

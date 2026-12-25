@@ -142,19 +142,8 @@ fn answer(args: &[String]) -> Result<Answer, HandBack> {
 /// Prints and exits, with the update notice (if any) after the answer. A
 /// reader that has gone away is not an error, as it is not for bun.
 fn finish(answer: Answer, updates: Option<update_check::Updates>) -> ! {
-    use std::io::Write as _;
-
     for write in &answer.writes {
-        let _ = match write.stream {
-            room::Stream::Out => {
-                let mut stdout = std::io::stdout().lock();
-                stdout.write_all(&write.bytes).and_then(|()| stdout.flush())
-            }
-            room::Stream::Err => {
-                let mut stderr = std::io::stderr().lock();
-                stderr.write_all(&write.bytes).and_then(|()| stderr.flush())
-            }
-        };
+        let _ = room::print(write.stream, &write.bytes);
     }
     if let Some(updates) = updates {
         updates.finish();

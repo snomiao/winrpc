@@ -5080,6 +5080,134 @@
       ]
     },
     {
+      "name": "ahk-repl: 100 answers in their order, 0 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true}},\"serial\":true,\"delay\":0}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: 100 answers in their order, 1 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true}},\"serial\":true,\"delay\":1}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: 100 answers in their order, 5 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true}},\"serial\":true,\"delay\":5}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: 100 answers in their order, 20 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true}},\"serial\":true,\"delay\":20}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: a 423 after 50 answers, 0 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true,\"nth\":{\"50\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}},\"serial\":true,\"delay\":0,\"files\":true}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": []
+    },
+    {
+      "name": "ahk-repl: a 423 after 50 answers, 5 ms each",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"echo\":true,\"nth\":{\"50\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}},\"serial\":true,\"delay\":5,\"files\":true}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\nSend 40\nSend 41\nSend 42\nSend 43\nSend 44\nSend 45\nSend 46\nSend 47\nSend 48\nSend 49\nSend 50\nSend 51\nSend 52\nSend 53\nSend 54\nSend 55\nSend 56\nSend 57\nSend 58\nSend 59\nSend 60\nSend 61\nSend 62\nSend 63\nSend 64\nSend 65\nSend 66\nSend 67\nSend 68\nSend 69\nSend 70\nSend 71\nSend 72\nSend 73\nSend 74\nSend 75\nSend 76\nSend 77\nSend 78\nSend 79\nSend 80\nSend 81\nSend 82\nSend 83\nSend 84\nSend 85\nSend 86\nSend 87\nSend 88\nSend 89\nSend 90\nSend 91\nSend 92\nSend 93\nSend 94\nSend 95\nSend 96\nSend 97\nSend 98\nSend 99\n",
+      "tty": false,
+      "timeout": 60000,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": []
+    },
+    {
       "name": "ahk-repl: 300 lines",
       "args": [
         "ahk-repl",

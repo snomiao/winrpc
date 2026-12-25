@@ -492,6 +492,14 @@ repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join("")
 const serial = { ...EVAL_OK, serial: true };
 const sends = (count) => Array.from({ length: count }, (_, i) => `Send ${i}\n`).join("");
 repl("100 lines, in their order", sends(100), serial, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+// Each answer says which line it is to: printed in the order they arrive.
+const echo = { ...evals({ echo: true }), serial: true };
+for (const delay of [0, 1, 5, 20]) repl(`100 answers in their order, ${delay} ms each`, sends(100), { ...echo, delay }, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+// Everything before the 423 is printed, nothing after it. (Which of the
+// lines behind it still reach the server is chance: no log.)
+for (const delay of [0, 5]) {
+  repl(`a 423 after 50 answers, ${delay} ms each`, sends(100), { ...evals({ echo: true, nth: { 50: { status: 423, json: HELD } } }), serial: true, delay, files: true }, { tty: MANY_LINES, after: [], timeout: 60000 });
+}
 // More than bun has under way at once (256), and more than the soft limit of
 // open files that is usual on macOS lets a process have sockets, unless it
 // raises it: every line is sent.

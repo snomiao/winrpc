@@ -24,6 +24,8 @@ struct Stand {
     held: Option<usize>,
     /// How many times the line stands in its answer.
     times: usize,
+    /// Every answer in pieces of this many bytes.
+    pieces: Option<usize>,
 }
 
 struct Server {
@@ -60,25 +62,43 @@ impl Server {
     }
 }
 
-fn answer(mut stream: TcpStream, stand: Stand, got: &mut Vec<String>) -> std::io::Result<()> {
+/// The script of one request; `None` for the connection that only asks
+/// whether a server is there.
+fn script(stream: &mut TcpStream) -> std::io::Result<Option<String>> {
     let (mut request, mut buffer) = (String::new(), [0_u8; 4096]);
     while !request.ends_with(';') {
         match stream.read(&mut buffer)? {
-            // The connection that only asks whether a server is there.
-            0 => return Ok(()),
+            0 => return Ok(None),
             n => request.push_str(&String::from_utf8_lossy(&buffer[..n])),
         }
     }
-    let script = request.rsplit("\r\n\r\n").next().unwrap().to_string();
+    Ok(Some(request.rsplit("\r\n\r\n").next().unwrap().to_string()))
+}
+
+/// The head and the body of an answer: a 423, or 200 with this output.
+fn reply(held: bool, stdout: &str) -> (String, String) {
+    let (status, body) = if held {
+        ("423 Locked", r#"{"holder":"flow-a","expires_at":"later"}"#.to_string())
+    } else {
+        ("200 OK", format!(r#"{{"stdout":"{stdout}"}}"#))
+    };
+    (format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n", body.len()), body)
+}
+
+fn answer(mut stream: TcpStream, stand: Stand, got: &mut Vec<String>) -> std::io::Result<()> {
+    let Some(script) = script(&mut stream)? else { return Ok(()) };
     let number = got.len();
     got.push(script.clone());
     thread::sleep(stand.delay);
-    let (status, body) = if stand.held == Some(number) {
-        ("423 Locked", r#"{"holder":"flow-a","expires_at":"later"}"#.to_string())
-    } else {
-        ("200 OK", format!(r#"{{"stdout":"{}"}}"#, script.repeat(stand.times.max(1))))
-    };
-    let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n", body.len());
+    let (head, body) = reply(stand.held == Some(number), &script.repeat(stand.times.max(1)));
+    if let Some(size) = stand.pieces {
+        stream.set_nodelay(true)?;
+        for piece in (head + &body).as_bytes().chunks(size) {
+            stream.write_all(piece)?;
+            thread::yield_now();
+        }
+        return Ok(());
+    }
     if number.is_multiple_of(3) {
         // In pieces: what has begun first is still whole first.
         stream.set_nodelay(true)?;
@@ -197,6 +217,64 @@ fn answers_are_printed_in_the_order_they_arrive() {
             // connections, where the system turns them away.
             assert_eq!(server.scripts(), scripts, "sent, with {delay} ms");
             check(&output, 0, &printed(&scripts), "");
+        }
+    }
+}
+
+#[test]
+fn answers_in_pieces_are_printed_in_the_order_they_arrive() {
+    let _load = Load::new();
+    let home = Home::new("pieces");
+    for _ in 0..4 {
+        let server = Server::start(Stand { pieces: Some(25), ..Stand::default() });
+        let scripts = sends(500);
+        let output = run(&server.url, &[], &home, &scripts);
+        assert_eq!(server.scripts(), scripts);
+        check(&output, 0, &printed(&scripts), "");
+    }
+}
+
+/// Not in the order of the lines: the first answer begins, the second one
+/// comes whole, and then the rest of the first.
+#[test]
+fn an_answer_that_is_whole_first_is_printed_first() {
+    let home = Home::new("whole-first");
+    let scripts = sends(2);
+    for held in [false, true] {
+        for gap in [0, 50, 200, 2000].map(Duration::from_micros) {
+            for _ in 0..5 {
+                let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+                let url = format!("http://{}", listener.local_addr().unwrap());
+                let server = thread::spawn(move || {
+                    let mut asked = Vec::new();
+                    while asked.len() < 2 {
+                        let (mut stream, _) = listener.accept().unwrap();
+                        stream.set_nodelay(true).unwrap();
+                        if let Some(script) = script(&mut stream).unwrap() {
+                            asked.push((stream, script));
+                        }
+                    }
+                    let [(first, a), (second, b)] = &mut asked[..] else { unreachable!() };
+                    let answer = |held, script: &str| {
+                        let (head, body) = reply(held, script);
+                        (head + &body).into_bytes()
+                    };
+                    let (a, b) = (answer(held, a), answer(false, b));
+                    first.write_all(&a[..20]).unwrap();
+                    thread::sleep(Duration::from_millis(100));
+                    second.write_all(&b).unwrap();
+                    if !gap.is_zero() {
+                        thread::sleep(gap);
+                    }
+                    first.write_all(&a[20..]).unwrap();
+                });
+                let output = run(&url, &[], &home, &scripts);
+                server.join().unwrap();
+                let said = String::from_utf8_lossy(&output.stdout).into_owned();
+                let (code, stdout, stderr) = if held { (75, "Send 1;\n", HELD) } else { (0, "Send 1;\nSend 0;\n", "") };
+                assert_eq!(said, stdout, "423: {held}, {gap:?} between them");
+                check(&output, code, stdout, stderr);
+            }
         }
     }
 }

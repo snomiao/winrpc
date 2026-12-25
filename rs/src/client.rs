@@ -516,9 +516,21 @@ struct Request {
     heard: Instant,
 }
 
+/// What there is to do, in the order the system named it.
+enum Ready {
+    /// The sender has something to tell.
+    Told,
+    /// Something of this answer has come. This many of those right behind it
+    /// may have come before it (`Answers::ask_again`).
+    Read(Token, usize),
+    /// This was read, and has its place here.
+    Say(Said),
+}
+
 /// The side that waits for the answers.
 struct Answers {
     poll: Poll,
+    ready: VecDeque<Ready>,
     waker: Arc<Waker>,
     told: Receiver<Told>,
     /// What was sent and not answered, in the order it was sent.
@@ -540,7 +552,7 @@ impl Answers {
         let poll = Poll::new()?;
         let waker = Arc::new(Waker::new(poll.registry(), WAKE)?);
         let (tell, told) = channel();
-        Ok((Answers { poll, waker, told, waiting: BTreeMap::new(), unknown: 0, say: VecDeque::new(), all_sent: false }, tell))
+        Ok((Answers { poll, ready: VecDeque::new(), waker, told, waiting: BTreeMap::new(), unknown: 0, say: VecDeque::new(), all_sent: false }, tell))
     }
 
     /// The next answer, in the order they arrive; `None` after the last one.
@@ -549,7 +561,7 @@ impl Answers {
             if let Some(said) = self.say.pop_front() {
                 return Some(said);
             }
-            if self.all_sent && self.waiting.is_empty() {
+            if self.all_sent && self.waiting.is_empty() && self.ready.is_empty() {
                 return None;
             }
             self.wait(client);
@@ -559,24 +571,25 @@ impl Answers {
     /// Waits until something arrives, and takes all that has.
     fn wait(&mut self, client: &Client) {
         let idle = self.waiting.values().map(|request| request.heard + http::IDLE).min();
-        let mut events = Events::with_capacity(2 * MAX_REQUESTS);
-        // The one error there is besides an interruption is a poll that is
-        // not one.
-        match self.poll.poll(&mut events, idle.map(|at| at.saturating_duration_since(Instant::now()))) {
-            Err(err) if err.kind() != std::io::ErrorKind::Interrupted => panic!("cannot wait for answers: {err}"),
-            _ => {}
-        }
-        // In the order the system says they became ready.
-        for event in &events {
-            match event.token() {
-                WAKE => while self.hear(false) {},
-                token => {
+        let left = idle.map(|at| at.saturating_duration_since(Instant::now()));
+        let arrived = self.arrived(if self.ready.is_empty() { left } else { Some(Duration::ZERO) });
+        self.ready.extend(arrived);
+        // `read` may add to these: what is known is printed in between.
+        while self.say.len() < MAX_REQUESTS {
+            let Some(ready) = self.ready.pop_front() else { break };
+            match ready {
+                Ready::Told => while self.hear(false) {},
+                Ready::Say(said) => self.say.push_back(said),
+                Ready::Read(token, doubt) => {
                     // The sender tells of a line right after it has asked
                     // for this event.
                     while token.0 >= self.unknown && self.hear(true) {}
-                    self.read(token, client);
+                    self.read(token, doubt, client);
                 }
             }
+        }
+        if !self.ready.is_empty() {
+            return;
         }
         let now = Instant::now();
         let silent: Vec<Token> = self.waiting.iter().filter(|(_, request)| request.heard + http::IDLE <= now).map(|(&token, _)| token).collect();
@@ -585,6 +598,18 @@ impl Answers {
                 self.say.push_back(reply(client, request.answer.give_up()));
             }
         }
+    }
+
+    /// What has become ready, in the order the system says it did.
+    fn arrived(&mut self, wait: Option<Duration>) -> Vec<Ready> {
+        let mut events = Events::with_capacity(2 * MAX_REQUESTS);
+        // The one error there is besides an interruption is a poll that is
+        // not one.
+        match self.poll.poll(&mut events, wait) {
+            Err(err) if err.kind() != std::io::ErrorKind::Interrupted => panic!("cannot wait for answers: {err}"),
+            _ => {}
+        }
+        events.iter().map(|event| if event.token() == WAKE { Ready::Told } else { Ready::Read(event.token(), 0) }).collect()
     }
 
     /// Takes the next word of the sender, if there is one (or there will be).
@@ -605,19 +630,42 @@ impl Answers {
         true
     }
 
-    /// Reads what there is of one answer. When that is all of it, those sent
-    /// earlier that have begun are looked at first: on Windows the system is
-    /// asked again for the rest of an answer only at the next poll, and by
-    /// then may have a later answer to name before it.
-    fn read(&mut self, token: Token, client: &Client) {
-        let Some(read) = self.read_on(token) else { return };
-        let begun: Vec<Token> = self.waiting.range(..token).filter(|(_, request)| request.answer.started()).map(|(&token, _)| token).collect();
-        for token in begun {
-            if let Some(read) = self.read_on(token) {
-                self.say.push_back(reply(client, read));
-            }
+    /// Reads what there is of one answer, and has it said when that is all.
+    fn read(&mut self, token: Token, doubt: usize, client: &Client) {
+        if cfg!(windows) {
+            // What is here by now came before anything the read does not find.
+            let arrived = self.arrived(Some(Duration::ZERO));
+            self.ready.extend(arrived);
         }
-        self.say.push_back(reply(client, read));
+        match self.read_on(token) {
+            Some(read) => {
+                let said = reply(client, read);
+                // One that ends the program does not pass those in doubt:
+                // they would be lost.
+                let behind = if said.exit.is_some() { doubt } else { 0 };
+                self.ready.insert(behind, Ready::Say(said));
+            }
+            None if cfg!(windows) => self.ask_again(token),
+            None => {}
+        }
+    }
+
+    /// Asks for the rest of an answer. epoll and kqueue name it by themselves
+    /// when it comes; on Windows the system has to be asked, which `mio` does
+    /// at the next poll, and a later answer that came in between would be
+    /// named first. So that is done at once. If the rest was already there,
+    /// nobody can tell whether the answers named before it came before it:
+    /// the one that began first goes first then, as from a server that runs
+    /// one script at a time.
+    fn ask_again(&mut self, token: Token) {
+        // Twice: the first poll may only take back what was asked before.
+        let mut arrived = self.arrived(Some(Duration::ZERO));
+        arrived.extend(self.arrived(Some(Duration::ZERO)));
+        if let Some(at) = arrived.iter().position(|ready| matches!(ready, Ready::Read(of, _) if *of == token)) {
+            arrived.remove(at);
+            arrived.insert(0, Ready::Read(token, at));
+        }
+        self.ready.extend(arrived);
     }
 
     fn read_on(&mut self, token: Token) -> Option<Result<Response, Broken>> {

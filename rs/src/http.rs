@@ -228,11 +228,6 @@ impl Answer {
         }
     }
 
-    /// Whether some of an answer is here that `read` did not find the end of.
-    pub fn started(&self) -> bool {
-        !self.buffer.is_empty()
-    }
-
     /// What there is once nothing more is waited for.
     pub fn give_up(self) -> Result<Response, Broken> {
         self.head.map(|head| head.with(Err(Broken::TimedOut))).ok_or(Broken::TimedOut)
@@ -560,7 +555,6 @@ mod tests {
         let given_up = |raw: &str| {
             let (mut answer, mut stream) = (Answer::default(), Trickle(raw.as_bytes(), 1000, false));
             assert_eq!((answer.read(&mut stream).err(), answer.read(&mut stream).err()), (Some(Broken::TimedOut), Some(Broken::TimedOut)));
-            assert!(answer.started());
             answer.give_up().map(|r| (r.status, r.body))
         };
         assert_eq!(given_up("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nab"), Ok((200, Err(Broken::TimedOut))));

@@ -274,11 +274,12 @@ add("lock: a lone surrogate", ["lock", "--url", URL], { mock: lockAnswer({ statu
 add("lock: a byte order mark", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: "﻿{}" }) });
 twice("lock: 423 with a holder JavaScript cannot print", ["lock", "--url", URL], lockAnswer({ status: 423, json: { holder: { toString: "x" } } }), "String() throws, and yargs reports it");
 add("lock: the connection is closed without an answer", ["lock", "--url", URL], { mock: lockAnswer({ drop: true }), twice: true, normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]] });
-// The TypeScript throws from res.text() here, and on macOS and Windows bun's
-// report of it places its caret and names an inner frame or not, from one
-// run to the next: those two lines are left out of the comparison.
+// The TypeScript throws from res.text() here, and bun's report of it places
+// its caret and names an inner frame or not, from one run to the next: those
+// two lines are left out of the comparison. In the run on a terminal, where
+// they are in colour, this case keeps pipes.
 twice("lock: a body shorter than its length", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}" }), "a failed fetch is reported in bun's words", {
-  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""]],
+  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""]], tty: false,
 });
 twice("lock: a header line that is not one", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nnot a header\r\nContent-Length: 2\r\n\r\n{}" }), "how bun reads an odd header is not imitated", { tty: ADDRESS_SHOWN });
 
@@ -484,13 +485,19 @@ repl("CRLF, CR and the separators of Unicode", "a1\r\nb2\rc3\u2028d4\u2029e5\r\n
 repl("a byte order mark and odd spaces", "\ufeffa1\u00a0\n\u3000\nb\u0085\n\tc 3\u000b\n", EVAL_OK);
 repl("letters beyond ASCII", "MsgBox \u00e9\u9375\ud83d\ude00\n", EVAL_OK);
 repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join(""), EVAL_OK, { tty: MANY_LINES });
-// One at a time, so that the log says the order; more than bun has under way
-// at once (256), and more than the soft limit of open files that is usual on
-// macOS lets a process have sockets, unless it raises it.
+// One at a time, so that the log says the order. (Of 128 connections and
+// more that are opened at once macOS turns some away for a while, and the
+// order in which bun's then get through is not that of the lines. The
+// binary opens one after the other: rs/tests/ahk_repl.rs holds its order.)
 const serial = { ...EVAL_OK, serial: true };
-repl("300 lines, in their order", Array.from({ length: 300 }, (_, i) => `Send ${i}\n`).join(""), serial, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
-repl("600 lines under a soft limit of 256 open files", Array.from({ length: 600 }, (_, i) => `Send ${i}\n`).join(""), { ...serial, nofile: 256 }, {
-  tty: MANY_LINES, after: [LOG], timeout: 60000, skip: { win32: "no such limit on Windows" },
+const sends = (count) => Array.from({ length: count }, (_, i) => `Send ${i}\n`).join("");
+repl("100 lines, in their order", sends(100), serial, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+// More than bun has under way at once (256), and more than the soft limit of
+// open files that is usual on macOS lets a process have sockets, unless it
+// raises it: every line is sent.
+repl("300 lines", sends(300), serial, { tty: MANY_LINES, timeout: 60000 });
+repl("600 lines under a soft limit of 256 open files", sends(600), { ...serial, nofile: 256 }, {
+  tty: MANY_LINES, timeout: 60000, skip: { win32: "no such limit on Windows" },
 });
 // Every line is sent all the same, and the exit code is 1. bun's report is a
 // code frame of this package's source, the binary's one line of its own.

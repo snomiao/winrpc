@@ -195,7 +195,21 @@ version until it restarts.
   project's dependency, and a checkout, such as the one `scripts/serve-loop.ps1` keeps current with git.
 - The background check and any install run in winrpc's cache directory, with only the variables they need
   (paths, npm, bun and pnpm settings, proxies). A project's `.env` and your tokens, `WINRPC_TOKEN`
-  included, never reach them.
+  included, do not reach them, with one exception: when your own `~/.npmrc` takes a value from your shell,
+  such as a registry token written as `${NPM_TOKEN}`, an install gets that variable, with your shell's value.
+
+The directory winrpc runs in never decides where an update comes from, which program installs it or where it
+goes. Your own registry, proxy, certificate and package manager settings, from your shell or `~/.npmrc`, are
+used; those in a project's `.env`, `.npmrc` or `node_modules/.bin` are not. Where the two cannot be told apart,
+nothing is checked or installed, and `winrpc upgrade` says why and exits with 1; run it by itself from another
+directory then. That happens:
+
+- on macOS and Windows, when a `.env` file there names such a setting that is also set;
+- when npm starts winrpc (`npx`, `npm run`) in a project whose `.npmrc` sets something that matters to an
+  install, such as a registry. An `.npmrc` with other settings, such as `engine-strict`, stops nothing.
+
+While `winrpc serve` or `winrpc tray` runs, such a `.env` file in the directory it was started in stops its
+daily checks, on every system.
 
 It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 

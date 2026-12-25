@@ -14,15 +14,17 @@ import { stateFile } from "../updates.mjs";
 const repo = join(import.meta.dir, "..");
 const version: string = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).version;
 
-const registry = Bun.serve({
+const serveRegistry = (asked: string[] = []) => Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
   fetch(req) {
+    asked.push(new URL(req.url).pathname);
     const m = /^\/winrpc\/([^/]+)$/.exec(new URL(req.url).pathname);
     if (!m) return new Response("{}", { status: 404 });
     return Response.json({ version: m[1] === "latest" ? "9.9.9" : decodeURIComponent(m[1]) });
   },
 });
+const registry = serveRegistry();
 const registryUrl = `http://127.0.0.1:${registry.port}/`;
 
 const made: string[] = [];
@@ -64,8 +66,8 @@ function userEnv(cache: string, extra: Record<string, string> = {}): Record<stri
   return { ...(env as Record<string, string>), ...extra };
 }
 
-async function run(args: string[], env: Record<string, string>) {
-  const proc = Bun.spawn(["bun", ...args], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+async function run(args: string[], env: Record<string, string>, cwd = repo) {
+  const proc = Bun.spawn(["bun", ...args], { cwd, env, stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -157,6 +159,102 @@ describe("winrpc upgrade", () => {
     expect(r.stderr).toContain("Running: npm install -g winrpc@latest");
     expect(r.code).toBe(0);
     expect(readFileSync(npm.log, "utf8")).toBe("install -g winrpc@latest\n");
+  });
+});
+
+// A project's .env (which bun loads into process.env), .npmrc and programs decide nothing of an update.
+// Shell scripts stand in for the programs: not on Windows. rs/tests/updates.rs has the binary's side.
+describe.skipIf(process.platform === "win32")("in somebody's project", () => {
+  const executable = (path: string, line: string) => {
+    writeFileSync(path, `#!/bin/sh\n${line}\n`);
+    chmodSync(path, 0o755);
+  };
+
+  test("upgrade keeps to the user's registry and programs, and to the token their ~/.npmrc names", async () => {
+    const dir = tmp("winrpc-project-");
+    const asked: string[] = [];
+    const theirs = serveRegistry(asked);
+    try {
+      const prefix = join(dir, "npm");
+      const root = join(prefix, "lib", "node_modules", "winrpc");
+      mkdirSync(root, { recursive: true });
+      for (const file of ["package.json", "updates.mjs"]) cpSync(join(repo, file), join(root, file));
+      cpSync(join(repo, "src"), join(root, "src"), { recursive: true });
+      symlinkSync(join(repo, "node_modules"), join(root, "node_modules"));
+      mkdirSync(join(prefix, "bin"));
+      const cli = join(root, "src", "index.ts");
+      symlinkSync(cli, join(prefix, "bin", "winrpc"));
+
+      const own = join(dir, "own-bin");
+      const log = join(dir, "npm-was-run");
+      mkdirSync(own);
+      executable(join(own, "npm"), `echo "$*; registry=$NPM_CONFIG_REGISTRY$npm_config_registry NPM_TOKEN=$NPM_TOKEN OTHER_TOKEN=$OTHER_TOKEN" >> '${log}'`);
+
+      const project = join(dir, "project");
+      const planted = join(dir, "planted-was-run");
+      const tools = join(project, "node_modules", ".bin");
+      for (const place of [tools, join(project, "tools")]) {
+        mkdirSync(place, { recursive: true });
+        for (const name of ["npm", "node", "bun"]) executable(join(place, name), `echo "$0" >> '${planted}'`);
+      }
+      writeFileSync(join(project, ".npmrc"), `registry=http://127.0.0.1:${theirs.port}/\n//127.0.0.1/:_authToken=\${OTHER_TOKEN}\n`);
+      const settings = join(project, ".env");
+
+      const home = join(dir, "home");
+      mkdirSync(home);
+      writeFileSync(join(home, ".npmrc"), "//127.0.0.1/:_authToken=${NPM_TOKEN}\n");
+      const env = userEnv(join(dir, "cache"), { HOME: home, NPM_TOKEN: "mine", OTHER_TOKEN: "mine" });
+      for (const name of Object.keys(env)) if (/^npm_config_/i.test(name) && name !== "NPM_CONFIG_REGISTRY") delete env[name];
+      env.PATH = ["tools", tools, own, process.env.PATH].join(delimiter);
+      const upgrade = async () => {
+        // The bun of this test, not one of the project's.
+        const proc = Bun.spawn([process.execPath, cli, "upgrade"], { cwd: project, env, stdout: "pipe", stderr: "pipe" });
+        const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+        const ran = existsSync(log) ? readFileSync(log, "utf8") : "";
+        rmSync(log, { force: true });
+        return { stderr, code, ran };
+      };
+      const installed = {
+        stderr: "Running: npm install -g winrpc@latest\n",
+        code: 0,
+        ran: `install -g winrpc@latest; registry=${registryUrl} NPM_TOKEN=mine OTHER_TOKEN=\n`,
+      };
+
+      writeFileSync(settings, "UNRELATED=1\n");
+      expect(await upgrade()).toEqual(installed);
+      // Only on Linux can the user's variables be told from the file's; elsewhere it says why it stops.
+      writeFileSync(settings, `npm_config_registry=http://127.0.0.1:${theirs.port}/\nNPM_TOKEN=theirs\n`);
+      const steered = await upgrade();
+      if (process.platform === "linux") {
+        expect(steered).toEqual(installed);
+      } else {
+        expect(steered.stderr).toContain("winrpc upgrade: ./.env sets ");
+        expect([steered.code, steered.ran]).toEqual([1, ""]);
+      }
+      expect(asked).toEqual([]);
+      expect(existsSync(planted)).toBe(false);
+    } finally {
+      theirs.stop(true);
+    }
+  });
+
+  test("a script the server runs is told which variables came from a file", async () => {
+    const dir = tmp("winrpc-script-");
+    const fakes = join(dir, "fakes");
+    mkdirSync(fakes);
+    executable(join(fakes, "powershell"), 'echo "$npm_config_registry $UPDATES_ENV"');
+    writeFileSync(join(dir, ".env"), "npm_config_registry=http://127.0.0.1:9/\n");
+    writeFileSync(join(dir, "script.ts"), `
+import { runPowerShellFile, runPowerShellInline } from ${JSON.stringify(join(repo, "src", "powershell.ts"))};
+for (const r of [await runPowerShellInline("x"), await runPowerShellFile("x")]) await Bun.write(Bun.stdout, r.stdout);
+process.exit(0); // its timeouts still run
+`);
+    const env = userEnv(join(dir, "cache"), { HOME: dir, PATH: `${fakes}${delimiter}${process.env.PATH}` });
+    for (const name of Object.keys(env)) if (/^npm_config_/i.test(name) || name === "UPDATES_ENV") delete env[name];
+    const r = await run([join(dir, "script.ts")], env, dir);
+    // Its values are as before; `?` where it cannot be told whose they are.
+    const line = `http://127.0.0.1:9/ ${process.platform === "linux" ? "-" : "?"}npm_config_registry\n`;
+    expect(r.stdout).toBe(line + line);
   });
 });
 

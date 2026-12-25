@@ -225,9 +225,11 @@ fn answers_are_printed_in_the_order_they_arrive() {
 fn answers_in_pieces_are_printed_in_the_order_they_arrive() {
     let _load = Load::new();
     let home = Home::new("pieces");
-    for _ in 0..4 {
+    for _ in 0..10 {
         let server = Server::start(Stand { pieces: Some(25), ..Stand::default() });
-        let scripts = sends(500);
+        // No more than its queue of connections holds: Windows takes two
+        // seconds to turn one away, and this is not about that.
+        let scripts = sends(120);
         let output = run(&server.url, &[], &home, &scripts);
         assert_eq!(server.scripts(), scripts);
         check(&output, 0, &printed(&scripts), "");

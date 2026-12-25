@@ -12,7 +12,8 @@ export async function runPowerShell(
   const tmpDir = process.platform === "win32" ? "C:\\tmp" : "/tmp";
   mkdirSync(tmpDir, { recursive: true });
   const psFile = `${tmpDir}\\ps-${Date.now()}.ps1`;
-  writeFileSync(psFile, script, "utf-8");
+  // With a byte order mark: without one Windows PowerShell reads the file in the system's code page.
+  writeFileSync(psFile, `\ufeff${script}`, "utf-8");
   const proc = Bun.spawn(
     ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", psFile],
     { env: markEnv(), stdout: "pipe", stderr: "pipe" },
@@ -28,7 +29,11 @@ export async function runPowerShell(
   return { ok: exitCode === 0, stdout, stderr, exitCode };
 }
 
-/** Run an existing .ps1 file via -File, passing named args (argv, no shell). */
+/**
+ * Run an existing .ps1 file via -File, passing named args (argv, no shell). It gets a hidden console of its
+ * own, in the system's code page and not the server's UTF-8: a script that prints more than ASCII sets
+ * [Console]::OutputEncoding first.
+ */
 export async function runPowerShellFile(
   scriptPath: string,
   args: string[] = [],

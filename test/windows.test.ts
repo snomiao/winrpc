@@ -9,7 +9,7 @@ import { pathToFileURL } from "url";
 // PATH, as `winrpc serve` starts one. PowerShell is the machine's own, found by name; a small program
 // stands in for AutoHotkey. The server is one of our own on 127.0.0.1, with a token made here.
 //
-// Of the environment only names and yes or no are ever compared, so that a failure prints no value.
+// Of the environment only counts and yes or no are ever compared, so that a failure prints none of it.
 
 const repo = join(import.meta.dir, "..");
 const TEXT = "Grüße, 日本語, 🙂";
@@ -40,11 +40,11 @@ function judge(r: Result) {
     exitCode: r.exitCode,
     stderr: r.stderr.trimEnd(),
     text,
-    missing: Object.keys(env).filter((name) => env[name] !== "" && !has.has(name.toUpperCase())),
+    missing: Object.keys(env).filter((name) => env[name] !== "" && !has.has(name.toUpperCase())).length,
     same: VALUES.filter((name, i) => given(name) && Buffer.from(values[i] ?? "", "base64").toString("utf8") === given(name)),
   };
 }
-const good = (exitCode: number, stderr = "to stderr") => ({ ok: exitCode === 0, exitCode, stderr, text: TEXT, missing: [], same: VALUES });
+const good = (exitCode: number, stderr = "to stderr") => ({ ok: exitCode === 0, exitCode, stderr, text: TEXT, missing: 0, same: VALUES });
 
 /** Runs `body`, which has the functions of src/ in scope, in a bun of its own and returns what it gives. */
 async function inBun(body: string, cwd = dir, extra: Record<string, string> = {}): Promise<Result> {
@@ -82,8 +82,9 @@ process.exit(Number(/^ExitApp (\\d+)$/m.exec(text)?.[1]));
     const built = Bun.spawnSync(["bun", "build", "--compile", join(programs, "standin.ts"), "--outfile", exe], { stdout: "pipe", stderr: "pipe" });
     if (built.exitCode !== 0) throw new Error(`no stand-in for AutoHotkey: ${built.stderr}`);
     env = { ...(process.env as Record<string, string>), AHK_EXE: exe, IM_UI_LOCK_PATH: join(dir, "im-ui.lock"), WINRPC_UPDATES: "off" };
-    // Other test files of this run set some of these.
-    for (const name of ["WINRPC_URL", "WINRPC_TOKEN", "WINRPC_LEASE", "WINRPC_LEASE_GUARDS", "AHK_TEMPLATES_DIR", "UPDATES_ENV"]) delete env[name];
+    // Other test files of this run set some of these, and with bun test's NODE_ENV=test the server's bun
+    // would not read .env.local.
+    for (const name of ["NODE_ENV", "WINRPC_URL", "WINRPC_TOKEN", "WINRPC_LEASE", "WINRPC_LEASE_GUARDS", "AHK_TEMPLATES_DIR", "UPDATES_ENV"]) delete env[name];
   }, 120_000);
   afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
 
@@ -97,7 +98,7 @@ process.exit(Number(/^ExitApp (\\d+)$/m.exec(text)?.[1]));
 
   test("runPowerShellFile, with an argument", async () => {
     const file = join(dir, "script with a space.ps1");
-    writeFileSync(file, `param([string]$Say)\n${ps("$Say", 5)}`);
+    writeFileSync(file, `param([string]$Say)\n[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n${ps("$Say", 5)}`);
     expect(judge(await inBun(`return runPowerShellFile(${JSON.stringify(file)}, ["-Say", ${JSON.stringify(TEXT)}]);`))).toEqual(good(5));
   });
 

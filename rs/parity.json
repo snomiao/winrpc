@@ -2736,6 +2736,12 @@
       "env": {
         "FORCE_COLOR": ""
       },
+      "normalize": [
+        [
+          "\\(node:\\d+\\)",
+          "(node:PID)"
+        ]
+      ],
       "after": [
         "cat <ROOT>/requests.log"
       ],
@@ -2751,6 +2757,12 @@
       "env": {
         "FORCE_COLOR": "true"
       },
+      "normalize": [
+        [
+          "\\(node:\\d+\\)",
+          "(node:PID)"
+        ]
+      ],
       "after": [
         "cat <ROOT>/requests.log"
       ],
@@ -2766,6 +2778,12 @@
       "env": {
         "FORCE_COLOR": "0"
       },
+      "normalize": [
+        [
+          "\\(node:\\d+\\)",
+          "(node:PID)"
+        ]
+      ],
       "after": [
         "cat <ROOT>/requests.log"
       ],
@@ -2780,6 +2798,12 @@
         "FORCE_COLOR": "1",
         "NO_COLOR": "1"
       },
+      "normalize": [
+        [
+          "\\(node:\\d+\\)",
+          "(node:PID)"
+        ]
+      ],
       "after": [
         "cat <ROOT>/requests.log"
       ],
@@ -3528,6 +3552,7 @@
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"1\"]]}}}"
       },
       "stdin": "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
+      "tty": false,
       "normalize": [
         [
           "127\\.0\\.0\\.1:\\d+",

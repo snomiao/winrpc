@@ -507,7 +507,8 @@ fn said(response: &Response) -> Said {
     let data = match json::parse_to_write(&text) {
         Ok(data) => data,
         // Answers without a body by their status: `json()` throws, and
-        // `text()` is empty.
+        // `text()` is empty. (bun 1.4.5 and 1.5.0; in 1.4.0 `json()` is null
+        // here as well. A winrpc server gives no such answer.)
         _ if matches!(response.status, 204 | 205) => return Said::default(),
         // A body that is there and empty is null to bun.
         Err(Fail::Invalid) if bytes.is_empty() => Json::Null,

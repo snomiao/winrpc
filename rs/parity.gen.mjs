@@ -33,6 +33,10 @@ const LOG_ONCE_OR_TWICE = "sort -u <ROOT>/requests.log";
 // a pipe: they keep pipes in the run with --tty stdout,stderr too.
 const ADDRESS_SHOWN = false;
 const COLOUR_ON_WINDOWS = { win32: "bun's colours on Windows were not compared" };
+// Into a terminal (the run with --tty) the JavaScript answers `ahk-repl` on
+// both sides, and what becomes of several lines at once in its readline and
+// its requests is not the same from one run to the next.
+const MANY_LINES = false;
 const NO_TTY_ON_WINDOWS = { win32: "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)" };
 
 function add(name, args, o = {}) {
@@ -295,7 +299,10 @@ for (const [what, env, back] of [
   ["FORCE_COLOR=true", { FORCE_COLOR: "true" }],
   ["FORCE_COLOR=0", { FORCE_COLOR: "0" }, "FORCE_COLOR=0 is not imitated"],
   ["FORCE_COLOR and NO_COLOR", { FORCE_COLOR: "1", NO_COLOR: "1" }, "bun warns about the two together"],
-]) add(`colour: a refusal with ${what}`, ["lock"], { env, back: back ?? COLOUR_ON_WINDOWS });
+]) {
+  // bun 1.4.0's warning has the process's number in it.
+  add(`colour: a refusal with ${what}`, ["lock"], { env, back: back ?? COLOUR_ON_WINDOWS, normalize: [["\\(node:\\d+\\)", "(node:PID)"]] });
+}
 for (const [what, env, back] of [["NO_COLOR=1", { NO_COLOR: "1" }], ["NO_COLOR empty", { NO_COLOR: "" }], ["NO_COLOR=maybe", { NO_COLOR: "maybe" }, "a value of NO_COLOR that is not imitated"], ["no variable", {}]]) {
   add(`colour: a refusal to a terminal with ${what}`, ["lock"], { env, tty: "stderr", skip: NO_TTY_ON_WINDOWS, back });
   add(`colour: a usage error to a terminal with ${what}`, ["lock", "frob"], { env, tty: "stdout,stderr", skip: NO_TTY_ON_WINDOWS, back });
@@ -363,6 +370,7 @@ peer("a newer server to a terminal", says("999.0.0", "1"), { tty: "stderr", skip
 add("peer: ahk-repl says it once for three lines", ["ahk-repl", URL], {
   mock: { routes: { "POST /ahk-eval": says("0.0.1", "1", { status: 200, json: { ok: true, stdout: "done", stderr: "", exitCode: 0 } }) } },
   stdin: "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
+  tty: MANY_LINES,
   after: ["sort <ROOT>/requests.log"],
   normalize: THE_ADDRESS,
 });
@@ -475,9 +483,6 @@ repl("the last line without an end", "MsgBox 1\nMsgBox 2", EVAL_OK);
 repl("CRLF, CR and the separators of Unicode", "a1\r\nb2\rc3\u2028d4\u2029e5\r\n", EVAL_OK);
 repl("a byte order mark and odd spaces", "\ufeffa1\u00a0\n\u3000\nb\u0085\n\tc 3\u000b\n", EVAL_OK);
 repl("letters beyond ASCII", "MsgBox \u00e9\u9375\ud83d\ude00\n", EVAL_OK);
-// Into a terminal (the run with --tty) the JavaScript answers, on both sides,
-// and its readline takes forty lines at once now in this order, now in that.
-const MANY_LINES = false;
 repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join(""), EVAL_OK, { tty: MANY_LINES });
 repl("a long line", `x${"0".repeat(100000)}\n`, EVAL_OK);
 repl("an empty stdin", "", EVAL_OK);

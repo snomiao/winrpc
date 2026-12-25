@@ -24,15 +24,22 @@
 //! `ahk-repl` runs here when neither standard input nor standard output is a
 //! terminal (there it is a prompt with line editing, the JavaScript's). As in the TypeScript every
 //! line is sent as soon as it is read, without waiting for the answer to the
-//! one before, and the answers are printed as they arrive. bun has at most
-//! 256 requests under way at a time, and so has this, or as many as the
-//! system gives it sockets and threads for: a line then waits for an answer
-//! to an earlier one, and none is left out (`send_lines`).
+//! one before, and the answers are printed in the order they arrive: one
+//! thread waits for all of them at once, in the order the system says they
+//! are ready (epoll, kqueue, and a completion port on Windows, as bun does).
+//! bun has at most 256 requests under way at a time, and so has this, or as
+//! many as the system gives it sockets for: a line then waits for an answer
+//! to an earlier one, and none is left out (`Sender`).
 
-use std::io::{IsTerminal, Read, Write as _};
-use std::net::TcpStream;
-use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::collections::{BTreeMap, VecDeque};
+use std::io::{IsTerminal, Read};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::mpsc::{channel, sync_channel, Receiver, TryRecvError};
+use std::sync::{mpsc, Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use mio::{Events, Interest, Poll, Registry, Token, Waker};
 
 use crate::args::{Action, AhkRepl, Lock};
 use crate::http::{self, Broken, Response};
@@ -357,27 +364,23 @@ pub fn ahk_repl(args: &AhkRepl, machine: &Machine) -> Result<Answer, HandBack> {
     machine.red()?;
     room_for_a_short_answer()?;
     stdin::more_descriptors();
+    let (mut answers, tell) = Answers::new().map_err(|_| HandBack)?;
     // Whether the server is there, before a line is taken from standard input.
-    let again = http::again(&http::connect(&client.url)?);
-
-    let (sender, answers) = sync_channel::<Said>(MAX_REQUESTS);
-    // Waits on standard input, so an answer that ends the program does not
-    // wait for the next line. Without this thread nothing has been read.
-    let reader = std::thread::Builder::new()
-        .spawn(move || send_lines(&mut std::io::stdin().lock(), client, &again, &on_a_thread, sender))
-        .map_err(|_| HandBack)?;
+    let address = http::connect(&client.url)?.peer_addr().map_err(|_| HandBack)?;
+    let client = Arc::new(client);
+    let (reader, sender) = start(std::io::stdin(), Sender::new(client.clone(), address, &answers, tell).map_err(|_| HandBack)?)?;
     out.answer.sent = true;
     js_fallback::commit();
 
     // Until standard input has ended and every answer is in.
     let mut noted = false;
     let mut code = 0;
-    for said in answers {
+    while let Some(said) = answers.next(&client) {
         if let Some(notice) = said.notice.filter(|_| !noted) {
             noted = true;
             out.error(&notice)?;
             for write in out.answer.writes.drain(..) {
-                let _ = print(Stream::Err, &write.bytes);
+                let _ = room::print(Stream::Err, &write.bytes);
             }
         }
         // `process.stdout.write` and `process.stderr.write`: when the reader
@@ -386,56 +389,94 @@ pub fn ahk_repl(args: &AhkRepl, machine: &Machine) -> Result<Answer, HandBack> {
         // source) and exits with 1.
         for (stream, text) in [(Stream::Out, said.stdout), (Stream::Err, said.stderr)] {
             let Some(text) = text else { continue };
-            if let (Err(err), 0) = (print(stream, text.as_bytes()), code) {
+            if let (Err(err), 0) = (room::print(stream, text.as_bytes()), code) {
                 code = 1;
-                let _ = print(Stream::Err, format!("error: cannot write the output of ahk-repl: {err}\n").as_bytes());
+                let _ = room::print(Stream::Err, format!("error: cannot write the output of ahk-repl: {err}\n").as_bytes());
             }
         }
         if let Some(code) = said.exit {
             return Ok(out.exit(code));
         }
     }
-    let ended = match reader.join() {
+    // The reader has ended if the sender has, unless that was by a bug.
+    let ended = match sender.join().and_then(|()| reader.join()) {
         Ok(Ok(())) => return Ok(out.exit(code)),
         Ok(Err(err)) => format!("cannot read standard input: {err}"),
         Err(_) => "winrpc stopped reading standard input: a bug in its native client. WINRPC_NO_NATIVE=1 leaves ahk-repl to the JavaScript client.".to_string(),
     };
-    let _ = print(Stream::Err, format!("error: {ended}\n").as_bytes());
+    let _ = room::print(Stream::Err, format!("error: {ended}\n").as_bytes());
     Ok(out.exit(1))
 }
 
-/// The requests under way, and how many have ended.
-#[derive(Default)]
+type Threads = (thread::JoinHandle<std::io::Result<()>>, thread::JoinHandle<()>);
+
+/// Starts the two threads beside the one that prints: one waits on standard
+/// input, so an answer that ends the program does not wait for the next
+/// line, and one sends, so that a connection that takes its time holds up no
+/// answer. The one that reads comes last: without it nothing has been read.
+fn start(mut input: impl Read + Send + 'static, mut sender: Sender) -> Result<Threads, HandBack> {
+    // As many lines as bun can have under way wait here; it holds the others
+    // in memory, this leaves them in the pipe.
+    let (line, lines_read) = sync_channel::<(Instant, String)>(MAX_REQUESTS);
+    let sender = thread::Builder::new()
+        .spawn(move || lines_read.iter().for_each(|(read, script)| sender.send(read, &script)))
+        .map_err(|_| HandBack)?;
+    let reader = thread::Builder::new()
+        .spawn(move || {
+            lines(&mut input, &mut |script| {
+                let _ = line.send((Instant::now(), script.to_string()));
+            })
+        })
+        .map_err(|_| HandBack)?;
+    Ok((reader, sender))
+}
+
+/// The requests under way.
+struct Counts {
+    under_way: usize,
+    ended: u64,
+    /// Since when each of the slots that are free has been.
+    free: VecDeque<Instant>,
+}
+
 struct UnderWay {
-    counts: Mutex<(usize, u64)>,
+    counts: Mutex<Counts>,
     one_ended: Condvar,
 }
 
 impl UnderWay {
-    fn counts(&self) -> MutexGuard<'_, (usize, u64)> {
+    fn new() -> Arc<UnderWay> {
+        let free = VecDeque::from([Instant::now(); MAX_REQUESTS]);
+        Arc::new(UnderWay { counts: Mutex::new(Counts { under_way: 0, ended: 0, free }), one_ended: Condvar::new() })
+    }
+
+    fn counts(&self) -> MutexGuard<'_, Counts> {
         self.counts.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn wait<'a>(&self, counts: MutexGuard<'a, (usize, u64)>) -> MutexGuard<'a, (usize, u64)> {
+    fn wait<'a>(&self, counts: MutexGuard<'a, Counts>) -> MutexGuard<'a, Counts> {
         self.one_ended.wait(counts).unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// One more, once there are fewer than bun has at most.
-    fn begin(self: &Arc<Self>) -> Slot {
+    /// One more, once there are fewer than bun has at most, and since when
+    /// there have been.
+    fn begin(self: &Arc<Self>) -> (Slot, Instant) {
         let mut counts = self.counts();
-        while counts.0 >= MAX_REQUESTS {
+        loop {
+            if let Some(since) = counts.free.pop_front() {
+                counts.under_way += 1;
+                return (Slot(self.clone()), since);
+            }
             counts = self.wait(counts);
         }
-        counts.0 += 1;
-        Slot(self.clone())
     }
 
     /// Waits until one has ended since `ended` was counted; false when the
     /// one that waits is the only one there is.
     fn another_ended(&self, ended: u64) -> bool {
         let mut counts = self.counts();
-        while counts.1 == ended {
-            if counts.0 <= 1 {
+        while counts.ended == ended {
+            if counts.under_way <= 1 {
                 return false;
             }
             counts = self.wait(counts);
@@ -450,17 +491,200 @@ struct Slot(Arc<UnderWay>);
 impl Drop for Slot {
     fn drop(&mut self) {
         let mut counts = self.0.counts();
-        counts.0 -= 1;
-        counts.1 += 1;
+        counts.under_way -= 1;
+        counts.ended += 1;
+        counts.free.push_back(Instant::now());
         drop(counts);
         self.0.one_ended.notify_all();
     }
 }
 
-type Job = Box<dyn FnOnce() + Send>;
+/// What the sending thread tells the printing one.
+enum Told {
+    /// A line was sent; its answer is waited for under this number.
+    Sent(Token, Request),
+    /// A line that was not, or whose answer cannot be waited for.
+    Failed(Said),
+}
 
-fn on_a_thread(job: Job) -> std::io::Result<()> {
-    std::thread::Builder::new().spawn(job).map(drop)
+struct Request {
+    // Closed before the slot is given back: the next may need its descriptor.
+    stream: mio::net::TcpStream,
+    _slot: Slot,
+    answer: http::Answer,
+    /// When something last came of the answer.
+    heard: Instant,
+}
+
+/// What there is to do, in the order the system named it.
+enum Ready {
+    /// The sender has something to tell.
+    Told,
+    /// Something of this answer has come. This many of those right behind it
+    /// may have come before it (`Answers::ask_again`).
+    Read(Token, usize),
+    /// This was read, and has its place here.
+    Say(Said),
+}
+
+/// The side that waits for the answers.
+struct Answers {
+    poll: Poll,
+    ready: VecDeque<Ready>,
+    waker: Arc<Waker>,
+    told: Receiver<Told>,
+    /// What was sent and not answered, in the order it was sent.
+    waiting: BTreeMap<Token, Request>,
+    /// The first number the sender has not told of.
+    unknown: usize,
+    /// What there is to print, in this order.
+    say: VecDeque<Said>,
+    /// Standard input has ended and every line has been sent.
+    all_sent: bool,
+}
+
+/// The `Token` of the waker; the lines have the numbers from 0.
+const WAKE: Token = Token(usize::MAX);
+
+impl Answers {
+    /// With what the one `Sender` tells it by.
+    fn new() -> std::io::Result<(Answers, mpsc::Sender<Told>)> {
+        let poll = Poll::new()?;
+        let waker = Arc::new(Waker::new(poll.registry(), WAKE)?);
+        let (tell, told) = channel();
+        Ok((Answers { poll, ready: VecDeque::new(), waker, told, waiting: BTreeMap::new(), unknown: 0, say: VecDeque::new(), all_sent: false }, tell))
+    }
+
+    /// The next answer, in the order they arrive; `None` after the last one.
+    fn next(&mut self, client: &Client) -> Option<Said> {
+        loop {
+            if let Some(said) = self.say.pop_front() {
+                return Some(said);
+            }
+            if self.all_sent && self.waiting.is_empty() && self.ready.is_empty() {
+                return None;
+            }
+            self.wait(client);
+        }
+    }
+
+    /// Waits until something arrives, and takes all that has.
+    fn wait(&mut self, client: &Client) {
+        let idle = self.waiting.values().map(|request| request.heard + http::IDLE).min();
+        let left = idle.map(|at| at.saturating_duration_since(Instant::now()));
+        let arrived = self.arrived(if self.ready.is_empty() { left } else { Some(Duration::ZERO) });
+        self.ready.extend(arrived);
+        // `read` may add to these: what is known is printed in between.
+        while self.say.len() < MAX_REQUESTS {
+            let Some(ready) = self.ready.pop_front() else { break };
+            match ready {
+                Ready::Told => while self.hear(false) {},
+                Ready::Say(said) => self.say.push_back(said),
+                Ready::Read(token, doubt) => {
+                    // The sender tells of a line right after it has asked
+                    // for this event.
+                    while token.0 >= self.unknown && self.hear(true) {}
+                    self.read(token, doubt, client);
+                }
+            }
+        }
+        if !self.ready.is_empty() {
+            return;
+        }
+        let now = Instant::now();
+        let silent: Vec<Token> = self.waiting.iter().filter(|(_, request)| request.heard + http::IDLE <= now).map(|(&token, _)| token).collect();
+        for token in silent {
+            if let Some(request) = self.forget(token) {
+                self.say.push_back(reply(client, request.answer.give_up()));
+            }
+        }
+    }
+
+    /// What has become ready, in the order the system says it did.
+    fn arrived(&mut self, wait: Option<Duration>) -> Vec<Ready> {
+        let mut events = Events::with_capacity(2 * MAX_REQUESTS);
+        // The one error there is besides an interruption is a poll that is
+        // not one.
+        match self.poll.poll(&mut events, wait) {
+            Err(err) if err.kind() != std::io::ErrorKind::Interrupted => panic!("cannot wait for answers: {err}"),
+            _ => {}
+        }
+        events.iter().map(|event| if event.token() == WAKE { Ready::Told } else { Ready::Read(event.token(), 0) }).collect()
+    }
+
+    /// Takes the next word of the sender, if there is one (or there will be).
+    fn hear(&mut self, wait: bool) -> bool {
+        let told = if wait { self.told.recv().map_err(|_| TryRecvError::Disconnected) } else { self.told.try_recv() };
+        match told {
+            Ok(Told::Sent(token, request)) => {
+                self.unknown = token.0 + 1;
+                self.waiting.insert(token, request);
+            }
+            Ok(Told::Failed(said)) => self.say.push_back(said),
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => {
+                self.all_sent = true;
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Reads what there is of one answer, and has it said when that is all.
+    fn read(&mut self, token: Token, doubt: usize, client: &Client) {
+        if cfg!(windows) {
+            // What is here by now came before anything the read does not find.
+            let arrived = self.arrived(Some(Duration::ZERO));
+            self.ready.extend(arrived);
+        }
+        match self.read_on(token) {
+            Some(read) => {
+                let said = reply(client, read);
+                // One that ends the program does not pass those in doubt:
+                // they would be lost.
+                let behind = if said.exit.is_some() { doubt } else { 0 };
+                self.ready.insert(behind, Ready::Say(said));
+            }
+            None if cfg!(windows) => self.ask_again(token),
+            None => {}
+        }
+    }
+
+    /// Asks for the rest of an answer. epoll and kqueue name it by themselves
+    /// when it comes; on Windows the system has to be asked, which `mio` does
+    /// at the next poll, and a later answer that came in between would be
+    /// named first. So that is done at once. If the rest was already there,
+    /// nobody can tell whether the answers named before it came before it:
+    /// the one that began first goes first then, as from a server that runs
+    /// one script at a time.
+    fn ask_again(&mut self, token: Token) {
+        // Twice: the first poll may only take back what was asked before.
+        let mut arrived = self.arrived(Some(Duration::ZERO));
+        arrived.extend(self.arrived(Some(Duration::ZERO)));
+        if let Some(at) = arrived.iter().position(|ready| matches!(ready, Ready::Read(of, _) if *of == token)) {
+            arrived.remove(at);
+            arrived.insert(0, Ready::Read(token, at));
+        }
+        self.ready.extend(arrived);
+    }
+
+    fn read_on(&mut self, token: Token) -> Option<Result<Response, Broken>> {
+        let request = self.waiting.get_mut(&token)?;
+        request.heard = Instant::now();
+        match request.answer.read(&mut request.stream) {
+            Err(Broken::TimedOut) => None,
+            read => {
+                self.forget(token);
+                Some(read)
+            }
+        }
+    }
+
+    fn forget(&mut self, token: Token) -> Option<Request> {
+        let mut request = self.waiting.remove(&token)?;
+        let _ = self.poll.registry().deregister(&mut request.stream);
+        Some(request)
+    }
 }
 
 /// Whether the system had no socket left for this process (or at all).
@@ -473,62 +697,148 @@ fn no_socket_left(err: &std::io::Error) -> bool {
     err.raw_os_error().is_some_and(|code| CODES.contains(&code))
 }
 
-/// Sends every line of `input`, in their order, each on a connection of its
-/// own from `connect`, and has `start` run what waits for its answer. No
-/// line is left out for want of a socket or a thread: without a socket it
-/// waits until a request before it has ended, and without a thread the
-/// answer is read here, before the next line is sent. (bun raises its limit
-/// of open files too; where the limit stays low, it reports the lines it
-/// has no socket for as failed.)
-fn send_lines(
-    input: &mut dyn Read,
-    client: Client,
-    connect: &dyn Fn() -> std::io::Result<TcpStream>,
-    start: &dyn Fn(Job) -> std::io::Result<()>,
-    sender: SyncSender<Said>,
-) -> std::io::Result<()> {
-    let client = Arc::new(client);
-    let under_way = Arc::new(UnderWay::default());
-    let mut headers = client.headers.clone();
-    headers.push(("content-type", "text/plain".into()));
-    lines(input, &mut |script| {
-        let slot = under_way.begin();
-        let connected = loop {
-            let ended = under_way.counts().1;
-            match connect() {
-                Err(err) if no_socket_left(&err) && under_way.another_ended(ended) => continue,
-                connected => break connected,
-            }
-        };
-        // Sent from here, so the lines reach the server in their order.
-        let sent = connected.map(|mut stream| {
-            http::send(&mut stream, &client.url, &target(&client, "/ahk-eval"), &headers, Some(script));
-            stream
-        });
-        let waiting = Arc::new(Mutex::new(Some((sent, slot))));
-        let wait = {
-            let (waiting, client, sender) = (waiting.clone(), client.clone(), sender.clone());
-            move || {
-                let taken = waiting.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take();
-                if let Some((sent, slot)) = taken {
-                    reply(&client, sent, &sender);
-                    drop(slot);
-                }
-            }
-        };
-        if start(Box::new(wait.clone())).is_err() {
-            wait();
-        }
-    })
+/// Whether nothing is wrong but that there are too many at once: no socket
+/// left here, or no room in the server's queue of connections, which macOS
+/// and Windows say as if nobody listened (Linux says nothing, and the system
+/// asks again). When a request before it has ended there may be.
+fn too_many(err: &std::io::Error) -> bool {
+    no_socket_left(err) || (!cfg!(target_os = "linux") && err.kind() == std::io::ErrorKind::ConnectionRefused)
 }
 
-fn print(stream: Stream, bytes: &[u8]) -> std::io::Result<()> {
-    match stream {
-        Stream::Out => {
-            let mut stdout = std::io::stdout().lock();
-            stdout.write_all(bytes).and_then(|()| stdout.flush())
+/// Sends the lines in their order, each on a connection of its own that is
+/// opened once the one before has been. No line is left out for want of a
+/// socket or of room at the server (`too_many`): it waits until a request
+/// before it has ended. (bun raises its limit of open files too; where the
+/// limit stays low, it reports the lines it has no socket for as failed, and
+/// so it does with those a server has no room for.)
+///
+/// bun opens the connections side by side, so where the server cannot be
+/// reached all the lines it has under way fail at once. `Patience` has them
+/// fail together here too, though they are tried in turn.
+struct Sender {
+    client: Arc<Client>,
+    headers: Vec<(&'static str, String)>,
+    address: SocketAddr,
+    under_way: Arc<UnderWay>,
+    patience: Patience,
+    registry: Registry,
+    next: usize,
+    // Dropped before the waker is told, for which see `Drop`.
+    tell: Option<mpsc::Sender<Told>>,
+    waker: Arc<Waker>,
+}
+
+/// The end of the lines, or of this thread.
+impl Drop for Sender {
+    fn drop(&mut self) {
+        self.tell = None;
+        let _ = self.waker.wake();
+    }
+}
+
+impl Sender {
+    fn new(client: Arc<Client>, address: SocketAddr, answers: &Answers, tell: mpsc::Sender<Told>) -> std::io::Result<Sender> {
+        let mut headers = client.headers.clone();
+        headers.push(("content-type", "text/plain".into()));
+        let (registry, waker) = (answers.poll.registry().try_clone()?, answers.waker.clone());
+        Ok(Sender { client, headers, address, under_way: UnderWay::new(), patience: Patience::new(http::CONNECT), registry, next: 0, tell: Some(tell), waker })
+    }
+
+    fn send(&mut self, read: Instant, script: &str) {
+        let (slot, free) = self.under_way.begin();
+        let told = match self.connect(read.max(free)) {
+            Ok(mut stream) => {
+                http::send(&mut stream, &self.client.url, &target(&self.client, "/ahk-eval"), &self.headers, Some(script));
+                self.wait_for(stream, slot)
+            }
+            Err(err) => Told::Failed(not_connected(&err)),
+        };
+        if let Some(tell) = &self.tell {
+            let _ = tell.send(told);
         }
-        Stream::Err => std::io::stderr().lock().write_all(bytes),
+        let _ = self.waker.wake();
+    }
+
+    /// A connection for a line that bun would have opened one for at `from`.
+    fn connect(&mut self, from: Instant) -> std::io::Result<TcpStream> {
+        loop {
+            let ended = self.under_way.counts().ended;
+            let limit = self.patience.left(from, Instant::now())?;
+            let begun = Instant::now();
+            match TcpStream::connect_timeout(&self.address, limit) {
+                Err(err) if too_many(&err) && self.under_way.another_ended(ended) => self.patience.renew(),
+                Ok(stream) => {
+                    self.patience.renew();
+                    return Ok(stream);
+                }
+                Err(err) => {
+                    self.patience.failed(&err, begun, Instant::now());
+                    return Err(err);
+                }
+            }
+        }
+    }
+
+    fn wait_for(&mut self, stream: TcpStream, slot: Slot) -> Told {
+        let token = Token(self.next);
+        self.next += 1;
+        let waiting = stream.set_nonblocking(true).and_then(|()| {
+            let mut stream = mio::net::TcpStream::from_std(stream);
+            self.registry.register(&mut stream, token, Interest::READABLE)?;
+            Ok(stream)
+        });
+        match waiting {
+            Ok(stream) => Told::Sent(token, Request { stream, _slot: slot, answer: http::Answer::default(), heard: Instant::now() }),
+            Err(err) => Told::Failed(failed_to_read(&format!("an answer it cannot wait for ({err})"), None)),
+        }
+    }
+}
+
+/// How long the server is given to take a connection: `http::CONNECT` from
+/// when bun would have asked for it, which is when the line was read and
+/// there was a slot for it, or from when the lines before it last got on (a
+/// connection was made, or a request ended that it had to wait for).
+struct Patience {
+    limit: Duration,
+    since: Instant,
+    /// When the last attempt failed and how, if it took longer than
+    /// `AT_ONCE`.
+    down: Option<(Instant, std::io::ErrorKind, Option<i32>)>,
+}
+
+/// A connection refused as fast as this is simply asked for again.
+const AT_ONCE: Duration = Duration::from_millis(100);
+
+impl Patience {
+    fn new(limit: Duration) -> Patience {
+        Patience { limit, since: Instant::now(), down: None }
+    }
+
+    fn renew(&mut self) {
+        *self = Patience::new(self.limit);
+    }
+
+    /// How long a line of `from` may still take, or how it has failed.
+    fn left(&self, from: Instant, now: Instant) -> std::io::Result<Duration> {
+        let from = from.max(self.since);
+        // Unless an attempt has just failed, every line gets one.
+        let Some((until, kind, code)) = self.down else { return Ok(self.limit) };
+        // Not a time-out, which every line has for itself: no route, no such
+        // machine, refused after several attempts of the system's with no
+        // request under way. bun would have been trying this line at the
+        // same time.
+        if kind != std::io::ErrorKind::TimedOut && from <= until {
+            return Err(code.map_or_else(|| kind.into(), std::io::Error::from_raw_os_error));
+        }
+        let left = self.limit.saturating_sub(now.saturating_duration_since(from));
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        Ok(left)
+    }
+
+    fn failed(&mut self, err: &std::io::Error, begun: Instant, now: Instant) {
+        self.down = (now - begun > AT_ONCE).then(|| (now, err.kind(), err.raw_os_error()));
     }
 }
 
@@ -544,6 +854,11 @@ mod stdin {
             let mut stat: libc::stat = std::mem::zeroed();
             flags != -1 && flags & libc::O_ACCMODE != libc::O_WRONLY && libc::fstat(0, &mut stat) == 0 && stat.st_mode & libc::S_IFMT != libc::S_IFDIR
         }
+    }
+
+    /// Waits until a non-blocking standard input has something, or has ended.
+    pub fn wait() -> std::io::Result<()> {
+        crate::room::wait_for(0, libc::POLLIN)
     }
 
     /// Raises the limit of open files, as bun does, to more than
@@ -565,6 +880,12 @@ mod stdin {
 mod stdin {
     pub fn readable() -> bool {
         true
+    }
+
+    /// No read of standard input says so here; not to spin if one did.
+    pub fn wait() -> std::io::Result<()> {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        Ok(())
     }
 
     /// Windows has no such limit for sockets.
@@ -590,6 +911,11 @@ fn lines(input: &mut dyn Read, take: &mut dyn FnMut(&str)) -> std::io::Result<()
         let n = match input.read(&mut buffer) {
             Ok(n) => n,
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            // Non-blocking: whoever else has it open may have made it so.
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                stdin::wait()?;
+                continue;
+            }
             Err(err) => return Err(err),
         };
         if n == 0 {
@@ -609,25 +935,33 @@ fn lines(input: &mut dyn Read, take: &mut dyn FnMut(&str)) -> std::io::Result<()
     }
 }
 
-/// Reads the answer to one line and says it.
-fn reply(client: &Client, sent: std::io::Result<TcpStream>, sender: &SyncSender<Said>) {
-    let said = match sent {
-        // bun 1.4.5 and 1.5.0; 1.4.0 has the second sentence alone.
-        Err(err) if err.kind() == std::io::ErrorKind::ConnectionRefused => failed("ECONNREFUSED: Unable to connect. Is the computer able to access the url?"),
-        Err(err) => failed(&format!("cannot connect: {err}")),
-        Ok(mut stream) => match http::receive(&mut stream) {
-            Ok(response) => {
-                let notice = notice(client, &response);
-                Said { notice, ..said(&response) }
-            }
-            // Likewise: 1.4.0 has no `ECONNRESET: ` in front.
-            Err(Broken::Closed) => failed("ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()"),
-            Err(Broken::TimedOut) => failed("The operation timed out."),
-            Err(Broken::CutShort) => failed_to_read("an answer that breaks off", None),
-            Err(Broken::Odd(what)) => failed_to_read(what, None),
-        },
-    };
-    let _ = sender.send(said);
+/// What bun 1.4.5 and 1.5.0 say of a connection that was not made. (1.4.0
+/// says it without the code in front.)
+fn not_connected(err: &std::io::Error) -> Said {
+    use std::io::ErrorKind::{ConnectionRefused, HostUnreachable, NetworkUnreachable, TimedOut};
+    const UNABLE: &str = "Unable to connect. Is the computer able to access the url?";
+    match err.kind() {
+        ConnectionRefused => failed(&format!("ECONNREFUSED: {UNABLE}")),
+        TimedOut => failed(&format!("ETIMEDOUT: {UNABLE}")),
+        HostUnreachable => failed(&format!("EHOSTUNREACH: {UNABLE}")),
+        NetworkUnreachable => failed("ENETUNREACH: Was there a typo in the url or port?"),
+        _ => failed(&format!("cannot connect: {err}")),
+    }
+}
+
+/// What is said of the answer to one line.
+fn reply(client: &Client, read: Result<Response, Broken>) -> Said {
+    match read {
+        Ok(response) => {
+            let notice = notice(client, &response);
+            Said { notice, ..said(&response) }
+        }
+        // Likewise: 1.4.0 has no `ECONNRESET: ` in front.
+        Err(Broken::Closed) => failed("ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()"),
+        Err(Broken::TimedOut) => failed("The operation timed out."),
+        Err(Broken::CutShort) => failed_to_read("an answer that breaks off", None),
+        Err(Broken::Odd(what)) => failed_to_read(what, None),
+    }
 }
 
 /// ``process.stderr.write(`[request failed] ${message}\n`)``
@@ -757,56 +1091,63 @@ mod tests {
         }
     }
 
-    /// A stand-in on 127.0.0.1 that answers one request at a time, in the
-    /// order of the connections, and the scripts it was sent.
-    fn one_at_a_time(requests: usize) -> (Client, std::net::SocketAddr, std::thread::JoinHandle<Vec<String>>) {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = std::thread::spawn(move || {
-            let mut got = Vec::new();
-            for _ in 0..requests {
-                let (mut stream, _) = listener.accept().unwrap();
-                let (mut request, mut buffer) = (String::new(), [0_u8; 4096]);
-                while !request.ends_with(';') {
-                    let n = stream.read(&mut buffer).unwrap();
-                    assert!(n > 0, "a request that breaks off: {request:?}");
-                    request.push_str(&String::from_utf8_lossy(&buffer[..n]));
-                }
-                got.push(request.rsplit("\r\n\r\n").next().unwrap().to_string());
-                stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n{\"stdout\":\"x\"}").unwrap();
-            }
-            got
-        });
-        let client = Client { url: url::parse(&format!("http://{address}")).unwrap(), headers: Vec::new(), own: None };
-        (client, address, server)
-    }
-
-    fn scripts(count: usize) -> (Vec<String>, Vec<u8>) {
-        let scripts: Vec<String> = (0..count).map(|n| format!("Send {n};")).collect();
-        let input = scripts.join("\n").into_bytes();
-        (scripts, input)
-    }
-
-    type Start<'a> = &'a dyn Fn(Job) -> std::io::Result<()>;
-
+    /// 30 s for each line from when bun would have begun with it, so for all
+    /// the lines of a batch together, and other failures shared.
     #[test]
-    fn every_line_is_sent_when_threads_run_out() {
-        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-        let (scripts, input) = scripts(300);
-        let no_thread = || std::io::Error::from(std::io::ErrorKind::WouldBlock);
-        let started = AtomicUsize::new(0);
-        let never: Start<'_> = &|_| Err(no_thread());
-        let at_times: Start<'_> = &|job| if started.fetch_add(1, SeqCst) % 7 < 5 { on_a_thread(job) } else { Err(no_thread()) };
-        for start in [&on_a_thread as Start<'_>, never, at_times] {
-            let (client, address, server) = one_at_a_time(scripts.len());
-            let (sender, answers) = sync_channel::<Said>(MAX_REQUESTS);
-            let printer = std::thread::spawn(move || answers.iter().collect::<Vec<Said>>());
-            send_lines(&mut &input[..], client, &move || TcpStream::connect(address), start, sender).unwrap();
-            assert_eq!(server.join().unwrap(), scripts);
-            let said = printer.join().unwrap();
-            assert_eq!(said.len(), scripts.len());
-            assert!(said.iter().all(|said| said.stdout.as_deref() == Some("x\n") && said.stderr.is_none()), "{said:?}");
+    fn how_long_a_line_may_take() {
+        use std::io::ErrorKind::{ConnectionRefused, HostUnreachable, TimedOut};
+        let patience = Patience::new(Duration::from_secs(30));
+        let at = |seconds: f64| patience.since + Duration::from_secs_f64(seconds);
+        let left = |patience: &Patience, from: f64, now: f64| patience.left(at(from), at(now)).map(|left| left.as_secs_f64().round()).map_err(|err| err.kind());
+        let failed = |kind: std::io::ErrorKind, begun: f64, now: f64| {
+            let mut after = Patience { ..patience };
+            after.failed(&kind.into(), at(begun), at(now));
+            after
+        };
+        assert_eq!(left(&patience, 0.0, 0.0), Ok(30.0));
+        // Nothing has failed: however long it had to wait for its turn.
+        assert_eq!(left(&patience, 0.0, 99.0), Ok(30.0));
+        let timed_out = failed(TimedOut, 0.0, 30.0);
+        assert_eq!([0.0, 20.0, 31.0].map(|from| left(&timed_out, from, 31.0)), [Err(TimedOut), Ok(19.0), Ok(30.0)]);
+        // The lines before it were getting on until `since`.
+        let early = patience.since - Duration::from_secs(9);
+        assert_eq!(timed_out.left(early, at(20.0)).unwrap(), Duration::from_secs(10));
+        let no_such_host = failed(HostUnreachable, 0.0, 3.0);
+        assert_eq!([0.0, 2.0, 3.5].map(|from| left(&no_such_host, from, 4.0)), [Err(HostUnreachable), Err(HostUnreachable), Ok(30.0)]);
+        assert_eq!(left(&failed(ConnectionRefused, 0.0, 0.01), 0.0, 0.02), Ok(30.0));
+    }
+
+    /// A server whose queue of connections is full, as Linux has it: no
+    /// answer to a connection, as from a host that has gone to sleep.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_server_that_goes_away_fails_the_lines_together() {
+        use std::os::fd::AsRawFd;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        // SAFETY: the descriptor is the listener's.
+        assert_eq!(unsafe { libc::listen(listener.as_raw_fd(), 0) }, 0);
+        let address = listener.local_addr().unwrap();
+        let mut queue = Vec::new();
+        while let Ok(stream) = TcpStream::connect_timeout(&address, Duration::from_millis(300)) {
+            queue.push(stream);
         }
+        let client = Arc::new(Client { url: url::parse(&format!("http://{address}")).unwrap(), headers: Vec::new(), own: None });
+        let (mut answers, tell) = Answers::new().unwrap();
+        let mut sender = Sender::new(client.clone(), address, &answers, tell).unwrap();
+        sender.patience = Patience::new(Duration::from_millis(500));
+        let begun = Instant::now();
+        // 256 and then the rest, as many as bun has under way.
+        let lines: Vec<u8> = (0..300).flat_map(|n| format!("Send {n};\n").into_bytes()).collect();
+        let (reader, sender) = start(std::io::Cursor::new(lines), sender).unwrap_or_else(|_| panic!("handed back"));
+        let mut said = Vec::new();
+        while let Some(one) = answers.next(&client) {
+            said.push(one.stderr);
+        }
+        sender.join().unwrap();
+        reader.join().unwrap().unwrap();
+        assert_eq!(said, vec![Some("[request failed] ETIMEDOUT: Unable to connect. Is the computer able to access the url?\n".to_string()); 300]);
+        // Not 300 times half a second.
+        assert!(begun.elapsed() < Duration::from_secs(15), "{:?}", begun.elapsed());
     }
 
     #[test]

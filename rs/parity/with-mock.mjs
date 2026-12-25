@@ -24,6 +24,7 @@
 //                                      // on each, the same port, the one on
 //                                      // ::1 answering from "routes6"
 //     "serial": true,                  // optional, see below
+//     "delay": 5,                      // optional: ms before each answer
 //     "files": true,                   // optional, see below
 //     "stdin": "directory",            // optional: standard input is one
 //     "nofile": 256,                   // optional: the soft limit of open files
@@ -47,6 +48,9 @@
 //   { "close": true, "body": "..." }                 no length
 //   { "raw": "HTTP/1.1 200 OK\r\n..." }              these bytes as they are
 //   { "drop": true }                                 closed without an answer
+//   { "echo": true }                                 {"stdout": <the request's body>}
+//   { ..., "nth": { "50": <reply> } }                another one for the route's
+//                                                    50th request (from 0)
 // Every connection is closed after its answer, which (but for "raw") says so.
 // With "serial" the connections are taken one at a time, in the order they
 // were opened, each after the answer to the one before, as a winrpc server
@@ -96,8 +100,13 @@ const expand = (value) => {
   return value;
 };
 
-function reply(socket, routes, route) {
-  const given = routes[route] ?? { status: 404, body: `parity mock: no route for ${route}` };
+const asked = {};
+
+function reply(socket, routes, route, request) {
+  const nth = (asked[route] = (asked[route] ?? -1) + 1);
+  let given = routes[route] ?? { status: 404, body: `parity mock: no route for ${route}` };
+  given = given.nth?.[nth] ?? given;
+  if (given.echo) given = { ...given, json: { stdout: request } };
   const r = { ...given, json: expand(given.json), body: expand(given.body) };
   if (r.drop) return socket.destroy();
   if (r.raw !== undefined) return socket.end(Buffer.from(r.raw, "utf8"));
@@ -170,7 +179,9 @@ const standIn = (via, routes) => net.createServer((socket) => {
       `x-winrpc-protocol: ${headers["x-winrpc-protocol"] ?? "(none)"}`,
       body,
     ].join("\t"));
-    reply(socket, routes, `${method} ${target}`);
+    const answer = () => reply(socket, routes, `${method} ${target}`, body);
+    if (scenario.delay) setTimeout(answer, scenario.delay);
+    else answer();
   });
 });
 

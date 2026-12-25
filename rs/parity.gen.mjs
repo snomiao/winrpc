@@ -276,10 +276,11 @@ twice("lock: 423 with a holder JavaScript cannot print", ["lock", "--url", URL],
 add("lock: the connection is closed without an answer", ["lock", "--url", URL], { mock: lockAnswer({ drop: true }), twice: true, normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]] });
 // The TypeScript throws from res.text() here, and bun's report of it places
 // its caret and names an inner frame or not, from one run to the next: those
-// two lines are left out of the comparison. In the run on a terminal, where
+// two lines are left out of the comparison. So is whether it calls the frame
+// of `postJson` async, which changes likewise (seen on a busy Windows). In the run on a terminal, where
 // they are in colour, this case keeps pipes.
 twice("lock: a body shorter than its length", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}" }), "a failed fetch is reported in bun's words", {
-  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""]], tty: false,
+  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""], ["at async postJson ", "at postJson "]], tty: false,
 });
 twice("lock: a header line that is not one", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nnot a header\r\nContent-Length: 2\r\n\r\n{}" }), "how bun reads an odd header is not imitated", { tty: ADDRESS_SHOWN });
 
@@ -492,6 +493,14 @@ repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join("")
 const serial = { ...EVAL_OK, serial: true };
 const sends = (count) => Array.from({ length: count }, (_, i) => `Send ${i}\n`).join("");
 repl("100 lines, in their order", sends(100), serial, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+// Each answer says which line it is to: printed in the order they arrive.
+const echo = { ...evals({ echo: true }), serial: true };
+for (const delay of [0, 1, 5, 20]) repl(`100 answers in their order, ${delay} ms each`, sends(100), { ...echo, delay }, { tty: MANY_LINES, after: [LOG], timeout: 60000 });
+// Everything before the 423 is printed, nothing after it. (Which of the
+// lines behind it still reach the server is chance: no log.)
+for (const delay of [0, 5]) {
+  repl(`a 423 after 50 answers, ${delay} ms each`, sends(100), { ...evals({ echo: true, nth: { 50: { status: 423, json: HELD } } }), serial: true, delay, files: true }, { tty: MANY_LINES, after: [], timeout: 60000 });
+}
 // More than bun has under way at once (256), and more than the soft limit of
 // open files that is usual on macOS lets a process have sockets, unless it
 // raises it: every line is sent.

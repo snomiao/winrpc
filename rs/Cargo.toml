@@ -12,6 +12,9 @@ path = "src/main.rs"
 # How JavaScript writes a number (rs/src/js.rs).
 [dependencies]
 ryu-js = "1"
+# rs/src/client.rs waits for many answers at once, in the order they arrive:
+# epoll, kqueue and a completion port on Windows, behind one interface.
+mio = { version = "1", features = ["os-poll", "net"] }
 
 # rs/src/room.rs asks Linux how much room a pipe or a socket has, and
 # rs/src/help.rs how wide the terminal is.

@@ -87,9 +87,9 @@ pub enum Broken {
 }
 
 /// How long a connection may take.
-const CONNECT: Duration = Duration::from_secs(30);
+pub const CONNECT: Duration = Duration::from_secs(30);
 /// How long bun's fetch waits for the next byte.
-const IDLE: Duration = Duration::from_secs(300);
+pub const IDLE: Duration = Duration::from_secs(300);
 const MAX_HEAD: usize = 64 * 1024;
 
 /// The hosts file, `None` where there is none.
@@ -129,12 +129,6 @@ fn localhost(hosts: &Option<String>) -> bool {
 
 fn open(ip: IpAddr, port: u16) -> std::io::Result<TcpStream> {
     TcpStream::connect_timeout(&SocketAddr::new(ip, port), CONNECT)
-}
-
-/// Another connection to where `connect` went.
-pub fn again(stream: &TcpStream) -> impl Fn() -> std::io::Result<TcpStream> {
-    let address = stream.peer_addr();
-    move || TcpStream::connect_timeout(address.as_ref().map_err(|err| std::io::Error::from(err.kind()))?, CONNECT)
 }
 
 /// A connection to the server the URL names, or the hand-back.
@@ -193,37 +187,80 @@ pub fn receive(stream: &mut TcpStream) -> Result<Response, Broken> {
     read_response(stream)
 }
 
-struct Reader<'a> {
-    stream: &'a mut dyn Read,
+/// An answer as far as it has come. A stream that would block is asked again
+/// later (`read`), from where this got to.
+#[derive(Default)]
+pub struct Answer {
     buffer: Vec<u8>,
     at: usize,
     ended: bool,
-    /// Whether nothing but whole 1xx answers has been read.
-    interim: bool,
+    /// Whether the head, or something of it, has begun after the 1xx answers.
+    begun: bool,
+    head: Option<Head>,
+    /// The chunks so far.
+    body: Vec<u8>,
+}
+
+impl Answer {
+    /// Reads on, up to the end of the answer or until `stream` would block:
+    /// `Broken::TimedOut`, after which this can be called again.
+    pub fn read(&mut self, stream: &mut dyn Read) -> Result<Response, Broken> {
+        let mut reader = Reader { stream, got: self };
+        let head = match reader.got.head.take() {
+            Some(head) => head,
+            None => match read_head(&mut reader) {
+                Ok(head) => head,
+                Err(Broken::TimedOut) => {
+                    // The head is short: it is read from its start again.
+                    (self.at, self.begun) = (0, false);
+                    return Err(Broken::TimedOut);
+                }
+                Err(Broken::CutShort) => return Err(Broken::Odd("an answer that breaks off in its headers")),
+                Err(broken) => return Err(broken),
+            },
+        };
+        match read_body(&mut reader, &head) {
+            Err(Broken::TimedOut) => {
+                self.head = Some(head);
+                Err(Broken::TimedOut)
+            }
+            body => Ok(head.with(body)),
+        }
+    }
+
+    /// What there is once nothing more is waited for.
+    pub fn give_up(self) -> Result<Response, Broken> {
+        self.head.map(|head| head.with(Err(Broken::TimedOut))).ok_or(Broken::TimedOut)
+    }
+}
+
+struct Reader<'a> {
+    stream: &'a mut dyn Read,
+    got: &'a mut Answer,
 }
 
 impl Reader<'_> {
     /// Reads more; false at the end of the stream.
     fn fill(&mut self) -> Result<bool, Broken> {
-        if self.ended {
+        if self.got.ended {
             return Ok(false);
         }
         let mut chunk = [0u8; 16 * 1024];
         loop {
             match self.stream.read(&mut chunk) {
                 Ok(0) => {
-                    self.ended = true;
+                    self.got.ended = true;
                     return Ok(false);
                 }
                 Ok(n) => {
-                    self.buffer.extend_from_slice(&chunk[..n]);
+                    self.got.buffer.extend_from_slice(&chunk[..n]);
                     return Ok(true);
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(err) if matches!(err.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => return Err(Broken::TimedOut),
                 // Reset: closed, as far as bun tells.
                 Err(_) => {
-                    self.ended = true;
+                    self.got.ended = true;
                     return Ok(false);
                 }
             }
@@ -232,13 +269,13 @@ impl Reader<'_> {
 
     /// The next `n` bytes.
     fn take(&mut self, n: usize) -> Result<Vec<u8>, Broken> {
-        while self.buffer.len() - self.at < n {
+        while self.got.buffer.len() - self.got.at < n {
             if !self.fill()? {
                 return Err(Broken::CutShort);
             }
         }
-        let out = self.buffer[self.at..self.at + n].to_vec();
-        self.at += n;
+        let out = self.got.buffer[self.got.at..self.got.at + n].to_vec();
+        self.got.at += n;
         Ok(out)
     }
 
@@ -259,24 +296,24 @@ impl Reader<'_> {
     /// Everything before the next `end`, which is passed over.
     fn up_to(&mut self, end: &[u8]) -> Result<Vec<u8>, Broken> {
         loop {
-            if let Some(at) = self.buffer[self.at..].windows(end.len()).position(|w| w == end) {
-                let out = self.buffer[self.at..self.at + at].to_vec();
-                self.at += at + end.len();
+            if let Some(at) = self.got.buffer[self.got.at..].windows(end.len()).position(|w| w == end) {
+                let out = self.got.buffer[self.got.at..self.got.at + at].to_vec();
+                self.got.at += at + end.len();
                 return Ok(out);
             }
-            if self.buffer.len() - self.at > MAX_HEAD {
+            if self.got.buffer.len() - self.got.at > MAX_HEAD {
                 return Err(Broken::Odd("a line of more than 64 KiB"));
             }
             if !self.fill()? {
-                return Err(if self.at == self.buffer.len() && self.interim { Broken::Closed } else { Broken::CutShort });
+                return Err(if self.got.at == self.got.buffer.len() && !self.got.begun { Broken::Closed } else { Broken::CutShort });
             }
         }
     }
 
     fn rest(&mut self) -> Result<Vec<u8>, Broken> {
         while self.fill()? {}
-        let out = self.buffer[self.at..].to_vec();
-        self.at = self.buffer.len();
+        let out = self.got.buffer[self.got.at..].to_vec();
+        self.got.at = self.got.buffer.len();
         Ok(out)
     }
 }
@@ -291,10 +328,11 @@ fn token_byte(b: u8) -> bool {
 }
 
 pub fn read_response(stream: &mut dyn Read) -> Result<Response, Broken> {
-    let mut reader = Reader { stream, buffer: Vec::new(), at: 0, ended: false, interim: true };
-    let head = read_head(&mut reader).map_err(|broken| if broken == Broken::CutShort { Broken::Odd("an answer that breaks off in its headers") } else { broken })?;
-    let body = read_body(&mut reader, &head);
-    Ok(Response { status: head.status, reason: head.reason, headers: head.headers, body })
+    let mut answer = Answer::default();
+    match answer.read(stream) {
+        Err(Broken::TimedOut) => answer.give_up(),
+        read => read,
+    }
 }
 
 struct Head {
@@ -303,6 +341,12 @@ struct Head {
     headers: Vec<(String, String)>,
     length: Option<usize>,
     chunked: bool,
+}
+
+impl Head {
+    fn with(self, body: Result<Vec<u8>, Broken>) -> Response {
+        Response { status: self.status, reason: self.reason, headers: self.headers, body }
+    }
 }
 
 /// The status, and the reason phrase as `res.statusText` has it.
@@ -341,14 +385,14 @@ fn read_head(reader: &mut Reader<'_>) -> Result<Head, Broken> {
     const STATUS: Broken = Broken::Odd("its status line");
     let (status, reason) = loop {
         let line = reader.head_line()?;
-        reader.interim = false;
+        reader.got.begun = true;
         let (status, reason) = status_line(&line).ok_or(STATUS)?;
         match status {
             200..=299 | 400..=599 => break (status, reason),
             300..=399 => return Err(Broken::Odd("a redirect")),
             100 | 102..=199 => {
                 while header(reader)?.is_some() {}
-                reader.interim = true;
+                reader.got.begun = false;
             }
             _ => return Err(STATUS),
         }
@@ -389,34 +433,45 @@ fn read_head(reader: &mut Reader<'_>) -> Result<Head, Broken> {
 }
 
 fn read_body(reader: &mut Reader<'_>, head: &Head) -> Result<Vec<u8>, Broken> {
-    const CHUNK: Broken = Broken::Odd("its chunks");
     if head.status == 204 || head.status == 205 {
         Ok(Vec::new())
     } else if head.chunked {
-        let mut body = Vec::new();
         loop {
-            let line = reader.line()?;
-            let (size, extension) = line.split_at(line.iter().position(|&b| b == b';').unwrap_or(line.len()));
-            if size.is_empty() || size.len() > 16 || !size.iter().all(u8::is_ascii_hexdigit) || !printable(extension) {
-                return Err(CHUNK);
-            }
-            let size = usize::from_str_radix(std::str::from_utf8(size).map_err(|_| CHUNK)?, 16).map_err(|_| CHUNK)?;
-            // The last one: whatever follows (trailers, an empty line,
-            // nothing) says nothing that is used.
-            if size == 0 {
-                break;
-            }
-            body.extend(reader.take(size)?);
-            if !reader.line()?.is_empty() {
-                return Err(CHUNK);
+            let start = reader.got.at;
+            match chunk(reader) {
+                Ok(Some(chunk)) => reader.got.body.extend(chunk),
+                Ok(None) => return Ok(std::mem::take(&mut reader.got.body)),
+                Err(broken) => {
+                    reader.got.at = start;
+                    return Err(broken);
+                }
             }
         }
-        Ok(body)
     } else if let Some(n) = head.length {
         reader.take(n)
     } else {
         reader.rest()
     }
+}
+
+/// The next chunk, `None` at the last one: whatever follows that (trailers,
+/// an empty line, nothing) says nothing that is used.
+fn chunk(reader: &mut Reader<'_>) -> Result<Option<Vec<u8>>, Broken> {
+    const CHUNK: Broken = Broken::Odd("its chunks");
+    let line = reader.line()?;
+    let (size, extension) = line.split_at(line.iter().position(|&b| b == b';').unwrap_or(line.len()));
+    if size.is_empty() || size.len() > 16 || !size.iter().all(u8::is_ascii_hexdigit) || !printable(extension) {
+        return Err(CHUNK);
+    }
+    let size = usize::from_str_radix(std::str::from_utf8(size).map_err(|_| CHUNK)?, 16).map_err(|_| CHUNK)?;
+    if size == 0 {
+        return Ok(None);
+    }
+    let chunk = reader.take(size)?;
+    if !reader.line()?.is_empty() {
+        return Err(CHUNK);
+    }
+    Ok(Some(chunk))
 }
 
 #[cfg(test)]
@@ -454,6 +509,56 @@ mod tests {
         let mut bytes = raw.as_bytes();
         let r = read_response(&mut bytes)?;
         Ok((r.status, r.reason, String::from_utf8(r.body?).unwrap()))
+    }
+
+    /// Gives `1` bytes at a time, and would block before each.
+    struct Trickle<'a>(&'a [u8], usize, bool);
+    impl Read for Trickle<'_> {
+        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+            self.2 = !self.2;
+            if self.2 {
+                return Err(ErrorKind::WouldBlock.into());
+            }
+            let n = self.1.min(self.0.len()).min(into.len());
+            into[..n].copy_from_slice(&self.0[..n]);
+            self.0 = &self.0[n..];
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn an_answer_in_pieces_is_the_answer_in_one() {
+        for raw in [
+            "HTTP/1.1 200 OK\r\nA: b\r\nContent-Length: 5\r\n\r\nabcde",
+            "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;x\r\nabc\r\n2\r\nde\r\n0\r\n\r\n",
+            "HTTP/1.1 200 OK\n\nabcde",
+            "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabcde",
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nab",
+            "HTTP/1.1 100 Continue\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nA",
+            "",
+        ] {
+            let whole = read_response(&mut raw.as_bytes());
+            for size in [1, 2, 3, 7, 1000] {
+                let (mut answer, mut stream) = (Answer::default(), Trickle(raw.as_bytes(), size, false));
+                let read = loop {
+                    match answer.read(&mut stream) {
+                        Err(Broken::TimedOut) => continue,
+                        read => break read,
+                    }
+                };
+                let of = |read: &Result<Response, Broken>| read.as_ref().map(|r| (r.status, r.headers.clone(), r.body.clone())).map_err(|broken| *broken);
+                assert_eq!(of(&read), of(&whole), "{raw:?} by {size}");
+            }
+        }
+        // Nothing more comes: with its head, and before that.
+        let given_up = |raw: &str| {
+            let (mut answer, mut stream) = (Answer::default(), Trickle(raw.as_bytes(), 1000, false));
+            assert_eq!((answer.read(&mut stream).err(), answer.read(&mut stream).err()), (Some(Broken::TimedOut), Some(Broken::TimedOut)));
+            answer.give_up().map(|r| (r.status, r.body))
+        };
+        assert_eq!(given_up("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nab"), Ok((200, Err(Broken::TimedOut))));
+        assert_eq!(given_up("HTTP/1.1 200 OK\r\n"), Err(Broken::TimedOut));
     }
 
     #[test]

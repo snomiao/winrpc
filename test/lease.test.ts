@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "fs";
+import { existsSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { removeDir } from "./remove-dir";
 
 // Isolated lock file and a fake token, set before the server (and auth.ts) load.
 const dir = mkdtempSync(join(tmpdir(), "winrpc-lease-"));
@@ -42,9 +43,9 @@ beforeEach(() => {
   dropLease();
   delete process.env.WINRPC_LEASE_GUARDS;
 });
-afterAll(() => {
+afterAll(async () => {
   dropLease();
-  rmSync(dir, { recursive: true, force: true });
+  await removeDir(dir);
 });
 
 describe("UI lease", () => {
@@ -367,7 +368,7 @@ describe("CLI with a running server", () => {
     } finally {
       server.kill();
       await server.exited;
-      rmSync(cwd, { recursive: true, force: true });
+      await removeDir(cwd);
     }
   }, 180_000); // starts a server and `bun` ~8 times
 });

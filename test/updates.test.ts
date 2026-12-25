@@ -6,6 +6,7 @@ import { tmpdir } from "os";
 import { delimiter, join } from "path";
 import { tooltipFor } from "../src/tray";
 import { stateFile } from "../updates.mjs";
+import { removeDir } from "./remove-dir";
 
 // Updates (README "Updates") of the JavaScript, against a registry of our own on 127.0.0.1 that knows a
 // newer winrpc, 9.9.9. A global install is laid out in a temporary directory as bun lays one out;
@@ -33,9 +34,9 @@ function tmp(prefix: string): string {
   made.push(dir);
   return dir;
 }
-afterAll(() => {
+afterAll(async () => {
   registry.stop(true);
-  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  for (const dir of made) await removeDir(dir);
 });
 
 /** The package as it ships, in bun's global layout, with this checkout's node_modules. */

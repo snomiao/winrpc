@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomBytes } from "crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { pathToFileURL } from "url";
+import { removeDir } from "./remove-dir";
 
 // The server's main path, on Windows only: a script started through the real functions, by the bun on
 // PATH, as `winrpc serve` starts one. PowerShell is the machine's own, found by name; a small program
@@ -86,7 +87,7 @@ process.exit(Number(/^ExitApp (\\d+)$/m.exec(text)?.[1]));
     // would not read .env.local.
     for (const name of ["NODE_ENV", "WINRPC_URL", "WINRPC_TOKEN", "WINRPC_LEASE", "WINRPC_LEASE_GUARDS", "AHK_TEMPLATES_DIR", "UPDATES_ENV"]) delete env[name];
   }, 120_000);
-  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }));
+  afterAll(() => removeDir(dir));
 
   test("runPowerShellInline", async () => {
     expect(judge(await inBun(`return runPowerShellInline(${JSON.stringify(ps(`'${TEXT}'`, 7))});`))).toEqual(good(7));

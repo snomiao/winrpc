@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { removeDir } from "./remove-dir";
 
 // Versions between server and clients (README "Versions", src/peer.ts): what the server says, and only to a
 // caller with the token, what the clients send, and the notice, with old peers on either side. Old servers
@@ -26,9 +27,9 @@ const version: string = JSON.parse(readFileSync(join(repo, "package.json"), "utf
 const own = `${version}+checkout`;
 
 const servers: { stop(force?: boolean): unknown }[] = [];
-afterAll(() => {
-  for (const s of servers) s.stop(true);
-  rmSync(dir, { recursive: true, force: true });
+afterAll(async () => {
+  for (const s of servers) await s.stop(true);
+  await removeDir(dir);
 });
 
 const URL_ = "http://winbox:12371";
@@ -222,7 +223,7 @@ describe("the client compares", () => {
       stdout: "pipe",
       stderr: "inherit",
     });
-    servers.push({ stop: () => proc.kill() });
+    servers.push({ stop: () => (proc.kill(), proc.exited) });
     const { value } = await proc.stdout.getReader().read();
     return `127.0.0.1:${Number(new TextDecoder().decode(value).trim())}`;
   }

@@ -276,10 +276,11 @@ twice("lock: 423 with a holder JavaScript cannot print", ["lock", "--url", URL],
 add("lock: the connection is closed without an answer", ["lock", "--url", URL], { mock: lockAnswer({ drop: true }), twice: true, normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]] });
 // The TypeScript throws from res.text() here, and bun's report of it places
 // its caret and names an inner frame or not, from one run to the next: those
-// two lines are left out of the comparison. In the run on a terminal, where
+// two lines are left out of the comparison. So is whether it calls the frame
+// of `postJson` async, which changes likewise (seen on a busy Windows). In the run on a terminal, where
 // they are in colour, this case keeps pipes.
 twice("lock: a body shorter than its length", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}" }), "a failed fetch is reported in bun's words", {
-  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""]], tty: false,
+  normalize: [["\\n +\\^\\n", "\n^\n"], ["\\n +at text \\(unknown:1:1\\)", ""], ["at async postJson ", "at postJson "]], tty: false,
 });
 twice("lock: a header line that is not one", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 200 OK\r\nnot a header\r\nContent-Length: 2\r\n\r\n{}" }), "how bun reads an odd header is not imitated", { tty: ADDRESS_SHOWN });
 

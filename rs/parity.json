@@ -2480,6 +2480,10 @@
         [
           "\\n +at text \\(unknown:1:1\\)",
           ""
+        ],
+        [
+          "at async postJson ",
+          "at postJson "
         ]
       ],
       "after": [

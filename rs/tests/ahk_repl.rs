@@ -11,7 +11,7 @@ use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -182,16 +182,20 @@ fn check(output: &Output, code: i32, stdout: &str, stderr: &str) {
     assert_eq!((printed.len(), output.status.code()), (stdout.len(), Some(code)));
 }
 
-/// Keeps the processors busy until it is dropped.
-struct Load(Arc<AtomicBool>, Vec<JoinHandle<()>>);
+/// Keeps the processors busy until it is dropped, for one test at a time:
+/// the parity cases run beside these and have their time limits.
+struct Load(Arc<AtomicBool>, Vec<JoinHandle<()>>, MutexGuard<'static, ()>);
+
+static ONE_LOAD: Mutex<()> = Mutex::new(());
 
 impl Load {
     fn new() -> Load {
+        let one = ONE_LOAD.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let over = Arc::new(AtomicBool::new(false));
         let threads = thread::available_parallelism().map_or(2, |n| n.get()).min(8);
         let spin = |over: Arc<AtomicBool>| move || while !over.load(Relaxed) { std::hint::spin_loop() };
         let threads = (0..threads).map(|_| thread::spawn(spin(over.clone()))).collect();
-        Load(over, threads)
+        Load(over, threads, one)
     }
 }
 

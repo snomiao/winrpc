@@ -221,16 +221,19 @@ describe.skipIf(process.platform === "win32")("in somebody's project", () => {
         ran: `install -g winrpc@latest; registry=${registryUrl} NPM_TOKEN=mine OTHER_TOKEN=\n`,
       };
 
-      writeFileSync(settings, "UNRELATED=1\n");
+      writeFileSync(settings, "UNRELATED=1\n# NPM_TOKEN=theirs\n");
       expect(await upgrade()).toEqual(installed);
-      // Only on Linux can the user's variables be told from the file's; elsewhere it says why it stops.
-      writeFileSync(settings, `npm_config_registry=http://127.0.0.1:${theirs.port}/\nNPM_TOKEN=theirs\n`);
-      const steered = await upgrade();
-      if (process.platform === "linux") {
-        expect(steered).toEqual(installed);
-      } else {
-        expect(steered.stderr).toContain("winrpc upgrade: ./.env sets ");
-        expect([steered.code, steered.ran]).toEqual([1, ""]);
+      // A name that both the user and the file set stops it, on every system. One that only the file sets
+      // (the user's registry is in the other spelling) is left out on Linux, and stops it elsewhere.
+      for (const name of ["NPM_TOKEN", "NPM_CONFIG_REGISTRY", "npm_config_registry"]) {
+        writeFileSync(settings, `${name}=http://127.0.0.1:${theirs.port}/\n`);
+        const steered = await upgrade();
+        if (process.platform === "linux" && name === "npm_config_registry") {
+          expect(steered).toEqual(installed);
+        } else {
+          expect(steered.stderr).toContain(`winrpc upgrade: ./.env sets ${name}`);
+          expect([steered.code, steered.ran]).toEqual([1, ""]);
+        }
       }
       expect(asked).toEqual([]);
       expect(existsSync(planted)).toBe(false);
@@ -239,8 +242,9 @@ describe.skipIf(process.platform === "win32")("in somebody's project", () => {
     }
   });
 
-  // onStart is what every command calls, watch what `winrpc serve` and `winrpc tray` call besides.
-  test.each(["onStart", "watch", "serve"])("a WINRPC_UPDATES=auto of the project's installs nothing, the user's own does: %s", async (how) => {
+  // onStart is what every command calls, watch what `winrpc serve` and `winrpc tray` call besides; "another bun"
+  // starts the command in the project, "script" is one the server runs, which starts winrpc elsewhere.
+  test.each(["onStart", "watch", "serve", "another bun", "script"])("a WINRPC_UPDATES=auto of the project's installs nothing, the user's own does: %s", async (how) => {
     const dir = tmp("winrpc-auto-");
     const root = join(dir, "install", "global", "node_modules", "winrpc");
     mkdirSync(root, { recursive: true });
@@ -254,11 +258,29 @@ import { watch } from ${JSON.stringify(join(root, "updates.mjs"))};
 watch({ pkg: "winrpc", tool: "winrpc", from: ${JSON.stringify(cli)}, level: "notify", onNotice() {} });
 setTimeout(() => {}, 300);
 `);
-    const args = { onStart: [cli, "--help"], watch: [watching], serve: [cli, "serve", "--host", "127.0.0.1", "--port", "0"] }[how]!;
+    const between = join(dir, "between.ts");
+    writeFileSync(between, `
+import { spawnSync } from "node:child_process";
+spawnSync(process.execPath, [${JSON.stringify(cli)}, "--help"]);
+`);
+    const script = join(dir, "script.ts");
+    writeFileSync(script, `
+import { runPowerShellInline } from ${JSON.stringify(join(root, "src", "powershell.ts"))};
+await runPowerShellInline("x");
+process.exit(0); // its timeout still runs
+`);
+    const args = {
+      onStart: [cli, "--help"],
+      watch: [watching],
+      serve: [cli, "serve", "--host", "127.0.0.1", "--port", "0"],
+      "another bun": [between],
+      script: [script],
+    }[how]!;
     const fakes = join(dir, "fakes");
     const log = join(dir, "bun-was-asked");
     mkdirSync(fakes);
     executable(join(fakes, "bun"), `echo "$*" >> '${log}'`);
+    executable(join(fakes, "powershell"), `cd '${dir}' && exec '${process.execPath}' '${cli}' --help`);
     const project = join(dir, "project");
     mkdirSync(project);
 
@@ -280,8 +302,19 @@ setTimeout(() => {}, 300);
     };
     const auto = "WINRPC_UPDATES=auto\n";
     expect(await installs(auto, {})).toBe("");
+    expect(await installs(auto, { WINRPC_UPDATES: "auto" })).toBe("");
     expect(await installs(auto, { WINRPC_UPDATES: "notify" })).toBe("");
     expect(await installs("UNRELATED=1\n", { WINRPC_UPDATES: "auto" })).toBe("add -g winrpc@9.9.9\n");
+  });
+
+  test("the user's own WINRPC_UPDATES=off holds beside a project's auto: nothing is asked", async () => {
+    const dir = tmp("winrpc-off-");
+    writeFileSync(join(dir, ".env"), "WINRPC_UPDATES=auto\n");
+    const cache = join(dir, "cache");
+    const r = await run([join(installed, "src", "index.ts"), "--help"], userEnv(cache, { WINRPC_UPDATES: "off" }), dir);
+    expect(r.code).toBe(0);
+    await Bun.sleep(1000);
+    expect(stateFiles(cache)).toEqual([]);
   });
 
   test("a script the server runs is told which variables came from a file", async () => {
@@ -323,6 +356,27 @@ describe("the check a command starts", () => {
     expect(r.stderr).toBe("");
     await Bun.sleep(1000);
     expect(stateFiles(cache)).toEqual([]);
+  });
+});
+
+describe("winrpc --version", () => {
+  const versionIn = async (packageJson: object | null) => {
+    const dir = tmp("winrpc-version-");
+    const root = join(dir, "winrpc");
+    mkdirSync(root);
+    cpSync(join(repo, "updates.mjs"), join(root, "updates.mjs"));
+    cpSync(join(repo, "src"), join(root, "src"), { recursive: true });
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"), "junction");
+    if (packageJson) writeFileSync(join(root, "package.json"), JSON.stringify(packageJson));
+    // The directory it runs in has a package.json of its own.
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "somebody", version: "1.2.3" }));
+    return run([join(root, "src", "index.ts"), "--version"], userEnv(join(dir, "cache")), dir);
+  };
+  test("is the package's, whatever directory it runs in", async () => {
+    expect(await versionIn({ name: "winrpc", version: "7.8.9" })).toEqual({ stdout: "7.8.9\n", stderr: "", code: 0 });
+  });
+  test("is unknown without the package's package.json", async () => {
+    expect(await versionIn(null)).toEqual({ stdout: "unknown\n", stderr: "", code: 0 });
   });
 });
 

@@ -266,8 +266,9 @@ fn javascript_runs() -> bool {
 /// The `.env` and `.npmrc` of the directory a command is started in do not
 /// choose the registry: not when the binary answers, and not when the
 /// JavaScript does, for which bun loads the `.env`. The user's registry is
-/// named in the other spelling, so that both are there. Where the JavaScript
-/// cannot tell them apart (everywhere but on Linux) it asks nobody and says why.
+/// named in the other spelling, so that both are there. Where they cannot be
+/// told apart (on Windows, where they are one name, and in the JavaScript on
+/// macOS) nobody is asked, and it says why.
 #[test]
 fn a_directorys_env_and_npmrc_do_not_choose_the_registry() {
     if !runtime_on_path() {
@@ -292,7 +293,7 @@ fn a_directorys_env_and_npmrc_do_not_choose_the_registry() {
         let (stdout, stderr) = (text(&out.stdout), text(&out.stderr));
         let asked = std::mem::take(&mut *asked.lock().expect("the log"));
         assert!(asked_theirs.lock().expect("the log").is_empty(), "the project's registry is never asked: {stdout}{stderr}");
-        if native || cfg!(target_os = "linux") {
+        if cfg!(target_os = "linux") || (native && !cfg!(windows)) {
             assert!(stdout.contains("winrpc 9.9.9 is available"), "stdout: {stdout} stderr: {stderr}");
             assert_eq!(out.status.code(), Some(0), "{stderr}");
             assert_eq!(asked.first().map(String::as_str), Some("/winrpc/latest"));
@@ -331,7 +332,7 @@ fn an_install_uses_the_users_programs_and_token_only() {
     let (mine, _) = recording_registry();
     let (theirs, asked_theirs) = recording_registry();
     let project = project(&npm.dir, &theirs);
-    std::fs::write(project.join(".env"), format!("npm_config_registry={theirs}\nNPM_TOKEN=theirs\n")).expect("its .env");
+    std::fs::write(project.join(".env"), format!("npm_config_registry={theirs}\n# NPM_TOKEN=theirs\n")).expect("its .env");
     std::fs::write(project.join(".npmrc"), format!("registry={theirs}\n//127.0.0.1/:_authToken=${{OTHER_TOKEN}}\n")).expect("its .npmrc");
     let planted = npm.dir.join("planted-was-run");
     let tools = project.join("node_modules").join(".bin");
@@ -343,29 +344,42 @@ fn an_install_uses_the_users_programs_and_token_only() {
     }
     let path = std::env::join_paths([PathBuf::from("tools"), tools].into_iter().chain(std::env::split_paths(&npm.path))).expect("PATH");
 
-    let out = winrpc(&["upgrade"], &npm.root, &npm.dir.join("cache"), &mine)
-        .current_dir(&project)
-        .env("PATH", &path)
-        .env("HOME", &home)
-        .env_remove("npm_config_registry")
-        .env_remove("npm_config_userconfig")
-        .env_remove("NPM_CONFIG_USERCONFIG")
-        .env("NPM_TOKEN", "mine")
-        .env("OTHER_TOKEN", "mine")
-        .output()
-        .expect("the binary runs");
+    let upgrade = || {
+        winrpc(&["upgrade"], &npm.root, &npm.dir.join("cache"), &mine)
+            .current_dir(&project)
+            .env("PATH", &path)
+            .env("HOME", &home)
+            .env_remove("npm_config_registry")
+            .env_remove("npm_config_userconfig")
+            .env_remove("NPM_CONFIG_USERCONFIG")
+            .env("NPM_TOKEN", "mine")
+            .env("OTHER_TOKEN", "mine")
+            .output()
+            .expect("the binary runs")
+    };
+    let out = upgrade();
     assert_eq!(out.status.code(), Some(0), "stderr: {}", text(&out.stderr));
     assert!(!planted.exists(), "nothing of the project's is started: {}", std::fs::read_to_string(&planted).unwrap_or_default());
     assert_eq!(
         std::fs::read_to_string(&npm.log).unwrap_or_default(),
         format!("install -g winrpc@latest; registry={mine} NPM_TOKEN=mine OTHER_TOKEN=\n")
     );
+
+    // A name that both the user and the file set stops it, on every system.
+    std::fs::remove_file(&npm.log).expect("the stand-in's log");
+    for name in ["NPM_TOKEN", "NPM_CONFIG_REGISTRY"] {
+        std::fs::write(project.join(".env"), format!("{name}={theirs}\n")).expect("its .env");
+        let out = upgrade();
+        assert!(text(&out.stderr).contains(&format!("winrpc upgrade: ./.env sets {name}")), "{}", text(&out.stderr));
+        assert_eq!(out.status.code(), Some(1));
+        assert!(!npm.log.exists() && !planted.exists(), "nothing is started");
+    }
     assert!(asked_theirs.lock().expect("the log").is_empty());
     let _ = std::fs::remove_dir_all(&npm.dir);
 }
 
-/// `WINRPC_UPDATES=auto` in the directory's `.env` installs nothing; the
-/// user's own does. For a command the binary answers, and for one it hands
+/// `WINRPC_UPDATES=auto` in the directory's `.env` installs nothing, with the
+/// user's own beside it or not; the user's own alone does. For a command the binary answers, and for one it hands
 /// back to the JavaScript, for which bun loads the `.env`.
 #[cfg(unix)]
 #[test]
@@ -382,7 +396,12 @@ fn only_the_users_own_auto_installs_in_the_background() {
             eprintln!("skipped, the JavaScript's half: needs bun on PATH and `bun install` in the checkout");
             continue;
         }
-        let cases = [("WINRPC_UPDATES=auto\n", None, ""), ("UNRELATED=1\n", Some("auto"), "install -g winrpc@9.9.9\n")];
+        let cases = [
+            ("WINRPC_UPDATES=auto\n", None, ""),
+            ("WINRPC_UPDATES=auto\n", Some("auto"), ""),
+            ("WINRPC_UPDATES=auto\n", Some("notify"), ""),
+            ("UNRELATED=1\n", Some("auto"), "install -g winrpc@9.9.9\n"),
+        ];
         for (i, (dotenv, own, installed)) in cases.into_iter().enumerate() {
             std::fs::write(project.join(".env"), dotenv).expect("its .env");
             let _ = std::fs::remove_file(&npm.log);
@@ -403,6 +422,17 @@ fn only_the_users_own_auto_installs_in_the_background() {
             let asked = std::fs::read_to_string(&npm.log).unwrap_or_default();
             assert_eq!(asked, installed, "native: {native}, .env: {dotenv:?}, the user's: {own:?}");
         }
+        // The user's own `off` holds: not even a check.
+        std::fs::write(project.join(".env"), "WINRPC_UPDATES=auto\n").expect("its .env");
+        let cache = npm.dir.join(format!("cache-{native}-off"));
+        let mut command = winrpc(if native { &["lock"] } else { &["--help"] }, &npm.root, &cache, &registry());
+        command.current_dir(&project).env("PATH", &npm.path).env("WINRPC_UPDATES", "off");
+        if !native {
+            command.env("WINRPC_NO_NATIVE", "1");
+        }
+        command.output().expect("the binary runs");
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(state_files(&cache).is_empty(), "native: {native}: {:?}", state_files(&cache));
     }
     let _ = std::fs::remove_dir_all(&npm.dir);
 }

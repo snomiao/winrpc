@@ -12,12 +12,12 @@ export const DAY: number;
 
 export function envName(tool: string): string;
 export function inCI(env?: Env): boolean;
-/** The level this run works at. <TOOL>_UPDATES=auto counts only when it is the user's own, not a .env file's. */
+/** The level this run works at. <TOOL>_UPDATES=auto does not count when a .env file of the starting directory assigns that name. */
 export function level(
   tool: string,
   fallback?: Level,
   env?: Env,
-  options?: { own?: Record<string, string> | null; loaded?: Env; dir?: string | null; beside?: boolean },
+  options?: { own?: Record<string, string> | null; loaded?: Env; dir?: string | null },
 ): Level;
 /** Whether a command line (without the program) is `upgrade`, as the JavaScript reads it (a leading `--` dropped). */
 export function isUpgrade(args: string[]): boolean;
@@ -29,11 +29,12 @@ export function steers(name: string): boolean;
 export function ownPath(value: string, platform?: string): string;
 /**
  * `env` with only the user's own values for what steers an update and for what their npm
- * configuration names, not those of a .env file in the current directory. When `blocked` says why the two cannot be told apart, check and install nothing.
+ * configuration names. When one of them is also assigned by a .env file of the starting
+ * directory, `blocked` says so: check and install nothing.
  */
 export function updateEnv(
   env?: Env,
-  options?: { own?: Record<string, string> | null; loaded?: Env; dir?: string | null; beside?: boolean },
+  options?: { own?: Record<string, string> | null; loaded?: Env; dir?: string | null },
 ): { env: Env; blocked: string | null };
 /**
  * Marks in `env` (process.env) which variables are not the user's own, and returns it: the

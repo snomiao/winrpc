@@ -1,11 +1,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { markEnv } from "../updates.mjs";
 import type { ScreenshotOptions } from "./screenshot";
 
 const checkoutWorker = join(import.meta.dir, "..", "rs", "target", "release", "winrpc.exe");
 
 function spawnWorker(executable: string) {
   const process = Bun.spawn([executable, "__capture-worker"], {
+    env: markEnv(), // see ./powershell
     stdin: "pipe",
     stdout: "pipe",
     stderr: "inherit",

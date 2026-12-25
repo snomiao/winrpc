@@ -10,6 +10,9 @@ import { isUpgrade, onStart, packageRoot, upgrade, versionAt, watch } from "../u
 installConsoleRedaction();
 
 const PKG = "winrpc";
+/** The version in this copy's own package.json. */
+const ROOT = packageRoot(import.meta.url, PKG);
+const VERSION = ROOT && versionAt(ROOT);
 
 // Is there a newer winrpc? Asked at most once a day, in the background, and told when the command
 // exits: on stderr, at a terminal, for a global install only. WINRPC_UPDATES=off turns it off; CI has
@@ -235,13 +238,12 @@ await yargs(hideBin(process.argv))
       .option("check", { type: "boolean", describe: "Only say whether a newer version exists" })
       .option("to", { type: "string", describe: "Install this version or dist-tag instead of latest" }),
     async (argv) => {
-      const root = packageRoot(import.meta.url, PKG);
       const args = [...(argv.check ? ["--check"] : []), ...(argv.to === undefined ? [] : ["--to", argv.to])];
-      process.exit(await upgrade({ pkg: PKG, tool: PKG, current: (root && versionAt(root)) || "0.0.0", root, args }));
+      process.exit(await upgrade({ pkg: PKG, tool: PKG, current: VERSION || "0.0.0", root: ROOT, args }));
     },
   )
   .strict()
   // yargs would look for a package.json around itself, and finds none in a global install.
-  .version(versionAt(packageRoot(import.meta.url, PKG) ?? "") ?? "unknown")
+  .version(VERSION || "unknown")
   .help()
   .parse();

@@ -189,7 +189,8 @@ installed it. `--check` only reports, and `--to` takes a version or a dist-tag. 
 version until it restarts.
 
 - `WINRPC_UPDATES=off|notify|auto` picks what happens. The default is `notify`. `auto` also installs the
-  update in the background, and it runs from the next start.
+  update in the background, and it runs from the next start. It counts only when it is your own setting, from
+  your shell or the service's definition, never from a `.env` file: such a file may only turn updates down.
 - `WINRPC_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it all off.
 - It is off in CI, under sudo, and when `NODE_ENV=test`.
 - A copy that isn't a global install gets no notice, and `upgrade` leaves it alone. That covers npx, bunx, a
@@ -210,7 +211,8 @@ directory then. That happens:
   install, such as a registry. An `.npmrc` with other settings, such as `engine-strict`, stops nothing.
 
 While `winrpc serve` or `winrpc tray` runs, such a `.env` file in the directory it was started in stops its
-daily checks, on every system.
+daily checks, on every system. One that names `WINRPC_UPDATES` leaves them on, but installs nothing by itself.
+On macOS and Windows the same goes for every command run beside such a file, your own `auto` included.
 
 It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 

@@ -364,6 +364,49 @@ fn an_install_uses_the_users_programs_and_token_only() {
     let _ = std::fs::remove_dir_all(&npm.dir);
 }
 
+/// `WINRPC_UPDATES=auto` in the directory's `.env` installs nothing; the
+/// user's own does. For a command the binary answers, and for one it hands
+/// back to the JavaScript, for which bun loads the `.env`.
+#[cfg(unix)]
+#[test]
+fn only_the_users_own_auto_installs_in_the_background() {
+    if !runtime_on_path() {
+        eprintln!("skipped: neither node nor bun is on PATH");
+        return;
+    }
+    let npm = npm_install("auto");
+    let project = npm.dir.join("project");
+    std::fs::create_dir_all(&project).expect("the project");
+    for native in [true, false] {
+        if !native && !javascript_runs() {
+            eprintln!("skipped, the JavaScript's half: needs bun on PATH and `bun install` in the checkout");
+            continue;
+        }
+        let cases = [("WINRPC_UPDATES=auto\n", None, ""), ("UNRELATED=1\n", Some("auto"), "install -g winrpc@9.9.9\n")];
+        for (i, (dotenv, own, installed)) in cases.into_iter().enumerate() {
+            std::fs::write(project.join(".env"), dotenv).expect("its .env");
+            let _ = std::fs::remove_file(&npm.log);
+            let cache = npm.dir.join(format!("cache-{native}-{i}"));
+            // `lock` without a URL: the binary says so itself, and sends nothing.
+            let args: &[&str] = if native { &["lock"] } else { &["--help"] };
+            let mut command = winrpc(args, &npm.root, &cache, &registry());
+            command.current_dir(&project).env("PATH", &npm.path);
+            if let Some(own) = own {
+                command.env("WINRPC_UPDATES", own);
+            }
+            if !native {
+                command.env("WINRPC_NO_NATIVE", "1");
+            }
+            command.output().expect("the binary runs");
+            // Written when the install, if any, has ended.
+            wait_for("the background check", || state(&cache).contains("latest=9.9.9"), || state(&cache));
+            let asked = std::fs::read_to_string(&npm.log).unwrap_or_default();
+            assert_eq!(asked, installed, "native: {native}, .env: {dotenv:?}, the user's: {own:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&npm.dir);
+}
+
 /// `upgrade --help` is a help page, not an upgrade. It is run only where the
 /// JavaScript could answer it too (bun and the checkout's dependencies).
 #[cfg(unix)]

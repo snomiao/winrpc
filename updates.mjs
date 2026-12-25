@@ -1,4 +1,4 @@
-// rustify updates template v7. Copy this file into the package as
+// rustify updates template v8. Copy this file into the package as
 // `updates.mjs`, next to package.json, and list it in package.json "files".
 // Its Rust half is templates/updates/update_check.rs. The standard it
 // implements is rustify's docs/updates.md: levels U1 (tell the user), U3 (an
@@ -19,6 +19,11 @@
 //   that installed this copy; `--check` only reports; `--to <version>` picks one.
 // - At level "auto", the background check also installs the update. The new
 //   version runs from the next start.
+//
+// v8 (from v7): <TOOL>_UPDATES=auto counts only when it is the user's own, so a
+// project's .env cannot turn on installs. A file's `off` or `notify` still
+// counts. `level` decides it, for `onStart`, `watch` and any other caller, and
+// `markEnv` names such an `auto` for the processes the program starts.
 //
 // v7 (from v6):
 // - An install gets the variables that the user's own npm configuration names
@@ -78,8 +83,8 @@
 // - A failed spawn of the background check can no longer end the command.
 // - `isUpgrade(args)` reads `upgrade` as the JavaScript sees it, `--` dropped.
 //
-// The level comes from <TOOL>_UPDATES=off|notify|auto, else the project's
-// default. Updates are off when <TOOL>_NO_UPDATE_NOTIFIER or
+// The level comes from <TOOL>_UPDATES=off|notify|auto (`auto` from the user
+// alone), else the tool's default. Updates are off when <TOOL>_NO_UPDATE_NOTIFIER or
 // NO_UPDATE_NOTIFIER is set, in CI, when NODE_ENV is "test", and under sudo.
 //
 // State lives in <cache>/<tool>/update-check-<copyId>.txt as key=value lines,
@@ -109,7 +114,7 @@ import { userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const TEMPLATE = "rustify updates template v7";
+export const TEMPLATE = "rustify updates template v8";
 export const DAY = 24 * 60 * 60 * 1000;
 
 const set = (v) => typeof v === "string" && v !== "";
@@ -127,15 +132,23 @@ export function inCI(env = process.env) {
   );
 }
 
-/** "off", "notify" or "auto": the level this run works at. */
-export function level(tool, fallback = "notify", env = process.env) {
+/**
+ * "off", "notify" or "auto": the level this run works at. An `auto` that a file
+ * of the current directory may have set does not count (`userLevel`); the
+ * options are those of `updateEnv`.
+ */
+export function level(tool, fallback = "notify", env = process.env, options = {}) {
   const T = envName(tool);
   if (inCI(env) || env.NODE_ENV === "test") return "off";
   if (set(env.NO_UPDATE_NOTIFIER) || set(env[`${T}_NO_UPDATE_NOTIFIER`])) return "off";
   // Under sudo, root would write the state into the user's cache, which the
   // user's own runs then cannot update.
   if (set(env.SUDO_USER)) return "off";
-  const chosen = (env[`${T}_UPDATES`] ?? "").trim().toLowerCase();
+  const name = `${T}_UPDATES`;
+  const given = env[name];
+  // A value that differs from process.env's is the caller's own decision.
+  const counts = isAuto(name, given) && given === process.env[name] ? userLevel(name, given, provenance(options)) : given;
+  const chosen = (counts ?? "").trim().toLowerCase();
   if (chosen === "off" || chosen === "notify" || chosen === "auto") return chosen;
   return fallback;
 }
@@ -359,6 +372,26 @@ function npmNames(vars) {
   return names;
 }
 
+/** Whether this is <TOOL>_UPDATES=auto, which has updates installed unasked. */
+const isAuto = (name, value) => fold(name).endsWith("_UPDATES") && typeof value === "string" && value.trim().toLowerCase() === "auto";
+
+/** What `userLevel` goes by; the options are those of `updateEnv`. */
+function provenance({ own = startEnv(), loaded = AT_LOAD, dir, beside = false } = {}) {
+  return { ...startedAs(own, loaded), files: own && !beside ? null : dir === undefined ? besideStart() : dotenvNames(dir) };
+}
+
+/**
+ * The value of a <TOOL>_UPDATES variable that counts: any but `auto` as it is
+ * (it can only do less), and `auto` when it is surely the user's. Else what
+ * the user has there, or undefined.
+ */
+function userLevel(name, value, { known, marks, files }) {
+  if (!isAuto(name, value)) return value;
+  const mine = known.get(fold(name));
+  if (!isAuto(name, mine)) return mine;
+  return marks.get(fold(name)) === "?" || besideReason(files, name) ? undefined : mine;
+}
+
 // What a process this program starts must know of the variables it inherits:
 // `-NAME`, a file's or the program's, and `?NAME`, perhaps the user's, one
 // after the other with a space between. update_check.rs reads and writes the same.
@@ -389,7 +422,7 @@ export function markEnv(env = process.env, { own = startEnv(), loaded = AT_LOAD,
   const words = [];
   for (const [name, value] of Object.entries(env)) {
     // What the caller gives itself is its own decision.
-    if (value === undefined || !(steers(name) || names.has(fold(name))) || value !== process.env[name]) continue;
+    if (value === undefined || !(steers(name) || names.has(fold(name)) || isAuto(name, value)) || value !== process.env[name]) continue;
     const mine = known.get(fold(name));
     let sign = marks.get(fold(name));
     if (mine === undefined) sign ??= "-";
@@ -494,15 +527,16 @@ function binOwners(value) {
 
 /**
  * `{ env, blocked }`: `env` with only the user's own values for what steers
- * an update (`steers`), and for what the user's npm configuration names.
+ * an update (`steers`), for a <TOOL>_UPDATES=auto (`userLevel`), and for what
+ * the user's npm configuration names.
  * `blocked` is null, or says why that cannot be told; then nothing may be
  * checked or installed. A value that differs from process.env's was given by
  * the caller and stays. With `beside`, the .env files are read on Linux too.
  */
-export function updateEnv(env = process.env, { own = startEnv(), loaded = AT_LOAD, dir, beside = false } = {}) {
+export function updateEnv(env = process.env, options = {}) {
   const kept = { ...env };
-  const { known, marks } = startedAs(own, loaded);
-  const files = own && !beside ? null : dir === undefined ? besideStart() : dotenvNames(dir);
+  const origin = provenance(options);
+  const { known, marks, files } = origin;
   let handed;
   /** Puts the user's own value into `kept`, or none; returns why it cannot be told. */
   const settle = (name) => {
@@ -519,7 +553,11 @@ export function updateEnv(env = process.env, { own = startEnv(), loaded = AT_LOA
     return handed.reason;
   };
   const inherited = Object.entries(env).filter(([name, value]) => value !== undefined && value === process.env[name]);
-  for (const [name] of inherited) {
+  for (const [name, value] of inherited) {
+    if (isAuto(name, value)) {
+      kept[name] = userLevel(name, value, origin);
+      if (kept[name] === undefined) delete kept[name];
+    }
     const blocked = steers(name) ? settle(name) : null;
     if (blocked) return { env: kept, blocked };
   }
@@ -1136,12 +1174,14 @@ export function onStart({ pkg, tool, from, level: fallback = "notify", interval 
  *
  * A process the program starts for itself must be started with `markEnv()`.
  * As a second guard, a .env file beside this process that names a variable
- * which steers an update stops the checks here, on Linux too.
+ * which steers an update stops the checks here, on Linux too, and one that
+ * names <TOOL>_UPDATES leaves no `auto` but the tool's default.
  */
 export function watch({ pkg, tool, from, level: fallback = "notify", interval = DAY, every = 60 * 60 * 1000, onNotice, env = process.env }) {
   const root = packageRoot(from, pkg);
   const running = root && versionAt(root);
-  if (level(tool, fallback, env) === "off" || !installedCopy(root) || !running) return () => {};
+  const levelNow = () => level(tool, fallback, env, { beside: true });
+  if (levelNow() === "off" || !installedCopy(root) || !running) return () => {};
   const settled = updateEnv(env, { beside: true });
   if (settled.blocked) return () => {};
   let file;
@@ -1153,7 +1193,7 @@ export function watch({ pkg, tool, from, level: fallback = "notify", interval = 
   let last = "";
   const tick = () => {
     try {
-      const lvl = level(tool, fallback, env);
+      const lvl = levelNow();
       if (lvl === "off") return;
       const state = readState(file);
       if (due(state, Date.now(), interval)) {

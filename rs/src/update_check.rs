@@ -1,4 +1,4 @@
-//! rustify updates template v7 — copy into the crate as `src/update_check.rs`,
+//! rustify updates template v8 — copy into the crate as `src/update_check.rs`,
 //! and templates/updates/updates.mjs into the package as `updates.mjs`, next
 //! to package.json (listed in its "files"). The standard it implements is
 //! rustify's docs/updates.md: levels U1 (tell the user), U3 (`upgrade`) and
@@ -37,6 +37,8 @@
 //!
 //! An install also gets the variables that the user's own npm configuration
 //! names as `${NAME}`, with the values this process was started with (v7).
+//! `<TOOL>_UPDATES=auto` counts only when it is the user's own (v8): a `.env`
+//! file may turn updates down or off, never have them installed.
 //!
 //! Skip `start` for `upgrade` (`is_upgrade`): it checks for itself, and its
 //! install must not meet one a background check would start.
@@ -55,7 +57,7 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const TEMPLATE: &str = "rustify updates template v7";
+pub const TEMPLATE: &str = "rustify updates template v8";
 pub const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// docs/updates.md: `Notify` is U1 (with U3's `upgrade`), `Auto` is U4.
@@ -302,6 +304,22 @@ impl Started {
     }
 }
 
+/// Whether this is `<TOOL>_UPDATES=auto`, which has updates installed unasked.
+fn is_auto(name: &str, value: &std::ffi::OsStr) -> bool {
+    fold(name).ends_with("_UPDATES") && value.to_str().is_some_and(|v| v.trim().eq_ignore_ascii_case("auto"))
+}
+
+/// The value of a switch that counts: any but `auto` as it is `now` (it can
+/// only do less), and `auto` when it is surely the user's. Else what the user
+/// has there, or None. `userLevel` in updates.mjs.
+fn switch_of(started: &Started, name: &str, now: OsString) -> Option<OsString> {
+    if !is_auto(name, &now) {
+        return Some(now);
+    }
+    let mine = var_in(&started.vars, name)?;
+    (!is_auto(name, mine) || started.marks.get(&fold(name)) != Some(&'?')).then(|| mine.clone())
+}
+
 static STARTED_WITH: OnceLock<Started> = OnceLock::new();
 
 /// Keeps the environment as it is now as the user's own. Call it before
@@ -430,7 +448,8 @@ pub fn mark() -> Option<(&'static str, String)> {
 fn mark_of(started: &Started, now: impl Iterator<Item = (OsString, OsString)>) -> Option<String> {
     let mut words = Vec::new();
     for (name, value) in now {
-        let Some(name) = name.to_str().filter(|n| started.owns(n) && !n.contains(char::is_whitespace)) else { continue };
+        let counts = |n: &&str| (started.owns(n) || is_auto(n, &value)) && !n.contains(char::is_whitespace);
+        let Some(name) = name.to_str().filter(counts) else { continue };
         let inherited = started.marks.get(&fold(name)).copied();
         let sign = match var_in(&started.vars, name) {
             None => inherited.or(Some('-')),
@@ -545,12 +564,12 @@ fn var_in<'v>(vars: &'v [(OsString, OsString)], name: &str) -> Option<&'v OsStri
 }
 
 /// A variable: what steers an update from the environment as it was
-/// remembered, a switch as it is now.
+/// remembered, a switch as it is now (`switch_of`).
 fn own_var(name: &str) -> Option<String> {
     if steers(name) {
         var_in(started_with(), name).and_then(|v| v.to_str()).map(str::to_string)
     } else {
-        std::env::var(name).ok()
+        std::env::var_os(name).and_then(|now| switch_of(started(), name, now)).and_then(|v| v.into_string().ok())
     }
 }
 
@@ -559,7 +578,13 @@ fn own_var(name: &str) -> Option<String> {
 /// `install`, also what the user's npm configuration names.
 fn child_vars(started: &Started, now: impl Iterator<Item = (OsString, OsString)>, install: bool) -> Vars {
     let drop = handed_on(&started.vars).unwrap_or_default();
-    let mut vars: Vec<_> = now.filter(|(k, _)| k.to_str().is_some_and(|k| passes(k) && !started.owns(k))).collect();
+    let mut vars: Vec<_> = now
+        .filter_map(|(k, v)| {
+            let name = k.to_str().filter(|k| passes(k) && !started.owns(k))?;
+            let v = switch_of(started, name, v)?;
+            Some((k, v))
+        })
+        .collect();
     for (k, v) in &started.vars {
         let Some(name) = k.to_str().filter(|k| if install { started.owns(k) } else { steers(k) }) else { continue };
         if setting(name).is_some_and(|s| drop.contains(&s)) {
@@ -1090,6 +1115,32 @@ mod tests {
         let added = started_as(vars(&[("HOME", "/home/u"), ("npm_config_registry", "http://project.test"), (MARK, "-npm_config_registry")]));
         assert_eq!(blocked(&added), None);
         assert_eq!(added.vars, vars(&[("HOME", "/home/u"), (MARK, "-npm_config_registry")]));
+    }
+
+    #[test]
+    fn only_the_user_s_own_auto_counts() {
+        let user = |list: &[(&str, &str)]| started_as(vars(list));
+        let counts = |started: &Started, now: &str| switch_of(started, "T_UPDATES", now.into()).map(|v| v.into_string().unwrap());
+        // The user said nothing: a file may turn updates down, not on.
+        let none = user(&[("HOME", "/home/u")]);
+        for auto in ["auto", " AUTO "] {
+            assert_eq!(counts(&none, auto), None, "{auto:?}");
+        }
+        assert_eq!(counts(&none, "off").as_deref(), Some("off"));
+        assert_eq!(counts(&none, "notify").as_deref(), Some("notify"));
+        // The user's own word.
+        assert_eq!(counts(&user(&[("T_UPDATES", "auto")]), "auto").as_deref(), Some("auto"));
+        assert_eq!(counts(&user(&[("T_UPDATES", "off")]), "auto").as_deref(), Some("off"));
+        // The process that started this one says whose it is; and this one tells the next.
+        assert_eq!(counts(&user(&[("T_UPDATES", "auto"), (MARK, "-T_UPDATES")]), "auto"), None);
+        assert_eq!(counts(&user(&[("T_UPDATES", "auto"), (MARK, "?T_UPDATES")]), "auto"), None);
+        let now = || vars(&[("T_UPDATES", "auto")]).into_iter();
+        assert_eq!(mark_of(&none, now()).as_deref(), Some("-T_UPDATES"));
+        assert_eq!(mark_of(&user(&[("T_UPDATES", "off")]), now()).as_deref(), Some("?T_UPDATES"));
+        assert_eq!(mark_of(&user(&[("T_UPDATES", "auto")]), now()), None);
+        // It stops no update, and does not reach the check or an install.
+        assert_eq!(blocked(&user(&[("T_UPDATES", "auto"), (MARK, "?T_UPDATES")])), None);
+        assert_eq!(child_vars(&none, now(), true), vars(&[("HOME", "/home/u")]));
     }
 
     /// A new, empty directory of this test's own.

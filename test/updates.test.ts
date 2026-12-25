@@ -239,6 +239,51 @@ describe.skipIf(process.platform === "win32")("in somebody's project", () => {
     }
   });
 
+  // onStart is what every command calls, watch what `winrpc serve` and `winrpc tray` call besides.
+  test.each(["onStart", "watch", "serve"])("a WINRPC_UPDATES=auto of the project's installs nothing, the user's own does: %s", async (how) => {
+    const dir = tmp("winrpc-auto-");
+    const root = join(dir, "install", "global", "node_modules", "winrpc");
+    mkdirSync(root, { recursive: true });
+    for (const file of ["package.json", "updates.mjs"]) cpSync(join(repo, file), join(root, file));
+    cpSync(join(repo, "src"), join(root, "src"), { recursive: true });
+    symlinkSync(join(repo, "node_modules"), join(root, "node_modules"));
+    const cli = join(root, "src", "index.ts");
+    const watching = join(dir, "watching.ts");
+    writeFileSync(watching, `
+import { watch } from ${JSON.stringify(join(root, "updates.mjs"))};
+watch({ pkg: "winrpc", tool: "winrpc", from: ${JSON.stringify(cli)}, level: "notify", onNotice() {} });
+setTimeout(() => {}, 300);
+`);
+    const args = { onStart: [cli, "--help"], watch: [watching], serve: [cli, "serve", "--host", "127.0.0.1", "--port", "0"] }[how]!;
+    const fakes = join(dir, "fakes");
+    const log = join(dir, "bun-was-asked");
+    mkdirSync(fakes);
+    executable(join(fakes, "bun"), `echo "$*" >> '${log}'`);
+    const project = join(dir, "project");
+    mkdirSync(project);
+
+    /** What the background check had installed, once it is done. */
+    const installs = async (dotenv: string, own: Record<string, string>) => {
+      const cache = tmp("winrpc-cache-");
+      rmSync(log, { force: true });
+      writeFileSync(join(project, ".env"), dotenv);
+      const env = userEnv(cache, { PATH: `${fakes}${delimiter}${process.env.PATH}`, WINRPC_TOKEN: "a-token-of-this-test-only", ...own });
+      const proc = Bun.spawn([process.execPath, ...args], { cwd: project, env, stdout: "ignore", stderr: "ignore" });
+      try {
+        // Its answer is written when the install, if any, has ended.
+        await waitFor("the background check", () => state(cache, root).includes("latest=9.9.9"));
+      } finally {
+        if (how === "serve") proc.kill();
+        await proc.exited;
+      }
+      return existsSync(log) ? readFileSync(log, "utf8") : "";
+    };
+    const auto = "WINRPC_UPDATES=auto\n";
+    expect(await installs(auto, {})).toBe("");
+    expect(await installs(auto, { WINRPC_UPDATES: "notify" })).toBe("");
+    expect(await installs("UNRELATED=1\n", { WINRPC_UPDATES: "auto" })).toBe("add -g winrpc@9.9.9\n");
+  });
+
   test("a script the server runs is told which variables came from a file", async () => {
     const dir = tmp("winrpc-script-");
     const fakes = join(dir, "fakes");

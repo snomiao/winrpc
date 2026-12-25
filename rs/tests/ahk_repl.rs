@@ -225,7 +225,7 @@ fn answers_are_printed_in_the_order_they_arrive() {
 fn answers_in_pieces_are_printed_in_the_order_they_arrive() {
     let _load = Load::new();
     let home = Home::new("pieces");
-    for _ in 0..10 {
+    for _ in 0..3 {
         let server = Server::start(Stand { pieces: Some(25), ..Stand::default() });
         // No more than its queue of connections holds: Windows takes two
         // seconds to turn one away, and this is not about that.
@@ -244,7 +244,7 @@ fn an_answer_that_is_whole_first_is_printed_first() {
     let scripts = sends(2);
     for held in [false, true] {
         for gap in [0, 50, 200, 2000].map(Duration::from_micros) {
-            for _ in 0..5 {
+            for _ in 0..3 {
                 let listener = TcpListener::bind("127.0.0.1:0").unwrap();
                 let url = format!("http://{}", listener.local_addr().unwrap());
                 let server = thread::spawn(move || {

@@ -9,8 +9,13 @@ license = "MIT"
 name = "winrpc"
 path = "src/main.rs"
 
-# rs/src/room.rs asks Linux how much room a pipe or a socket has.
-[target.'cfg(target_os = "linux")'.dependencies]
+# How JavaScript writes a number (rs/src/js.rs).
+[dependencies]
+ryu-js = "1"
+
+# rs/src/room.rs asks Linux how much room a pipe or a socket has, and
+# rs/src/help.rs how wide the terminal is.
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]

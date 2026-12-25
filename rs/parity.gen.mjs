@@ -32,6 +32,7 @@ const LOG_ONCE_OR_TWICE = "sort -u <ROOT>/requests.log";
 // rs/parity/with-mock.mjs puts back as MOCKHOST only in what goes through
 // a pipe: they keep pipes in the run with --tty stdout,stderr too.
 const ADDRESS_SHOWN = false;
+const COLOUR_ON_WINDOWS = { win32: "bun's colours on Windows were not compared" };
 const NO_TTY_ON_WINDOWS = { win32: "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)" };
 
 function add(name, args, o = {}) {
@@ -98,14 +99,29 @@ for (const [what, env, back] of [
   if (!back) add(`help: lock --help with ${what}`, ["lock", "--help"], { env });
 }
 add("help: --help with HOST=0.0.0.0 and PORT=12371", ["--help"], { env: { HOST: "0.0.0.0", PORT: "12371" } });
-add("help: --help with HOST set", ["--help"], { env: { HOST: "127.0.0.1" }, back: "the default of --host comes from HOST" });
-add("help: serve --help with PORT set", ["serve", "--help"], { env: { PORT: "8080" }, back: "the default of --port comes from PORT" });
-add("help: tray --help with PORT not a number", ["tray", "--help"], { env: { PORT: "x" }, back: "the default of --port comes from PORT (NaN)" });
+add("help: --help with HOST set", ["--help"], { env: { HOST: "127.0.0.1" } });
+add("help: serve --help with PORT set", ["serve", "--help"], { env: { PORT: "8080" } });
+add("help: tray --help with PORT not a number", ["tray", "--help"], { env: { PORT: "x" } });
 add("help: tray --help with HOST set", ["tray", "--help"], { env: { HOST: "127.0.0.1" } });
 add("help: lock --help with HOST and PORT set", ["lock", "--help"], { env: { HOST: "127.0.0.1", PORT: "8080" } });
-add("help: --help with HOST in .env", ["--help"], { files: { ".env": "HOST=127.0.0.1\n" }, back: "the default of --host comes from HOST" });
+add("help: --help with HOST in .env", ["--help"], { files: { ".env": "HOST=127.0.0.1\n" } });
+for (const [what, env, back] of [
+  ["HOST empty", { HOST: "" }],
+  ["HOST=:: and PORT=0", { HOST: "::", PORT: "0" }],
+  ["HOST of 32 characters", { HOST: "a-host-name.of-thirty-two.example" .slice(0, 32) }],
+  ["HOST of 33 characters", { HOST: "a-host-name.of-thirty-two.example" }, "longer defaults than 32 characters were not compared"],
+  ["HOST with a space", { HOST: "my host" }, "yargs may wrap at the space"],
+  ["HOST that is the token", { HOST: FAKE, WINRPC_TOKEN: FAKE }],
+  ["PORT empty", { PORT: "" }],
+  ["PORT=0x1F90", { PORT: "0x1F90" }],
+  ["PORT= -12.9abc", { PORT: " -12.9abc" }],
+  ["PORT of 25 digits", { PORT: "1234567890123456789012345" }],
+]) {
+  for (const command of [[], ["serve"], ["tray"]]) add(`help: ${[...command, "--help"].join(" ")} with ${what}`, [...command, "--help"], { env, back: command[0] === "tray" && env.PORT === undefined ? undefined : back });
+  add(`usage: --bogus with ${what}`, ["--bogus"], { env, back });
+}
 add("help: YARGS_DISABLE_WRAP", ["--help"], { env: { YARGS_DISABLE_WRAP: "1" }, back: "yargs does not wrap" });
-add("help: stdout is a terminal", ["--help"], { tty: "stdout", skip: NO_TTY_ON_WINDOWS, back: "yargs wraps at the terminal's width" });
+add("help: stdout is a terminal", ["--help"], { tty: "stdout", skip: NO_TTY_ON_WINDOWS });
 add("help: stderr is a terminal", ["lock", "--help"], { tty: "stderr", skip: NO_TTY_ON_WINDOWS });
 for (const [what, args] of [
   ["-h", ["-h"]],
@@ -116,8 +132,14 @@ for (const [what, args] of [
   ["--version", ["--version"]],
   ["--help of an unknown command", ["frobnicate", "--help"]],
 ]) {
-  add(`help: ${what}`, args, { back: "yargs's own reading of the command line" });
+  add(`help: ${what}`, args);
 }
+// `lock --version` answers as `--version` does; which package.json yargs
+// takes it from is in rs/src/help.rs.
+for (const args of [["lock", "--version"], ["serve", "--version", "--port", "x"], ["--version", "help"], ["--version", "--bogus"], ["lock", "--no-version"], ["lock", "--no-help"], ["--help=false", "lock"]]) {
+  add(`help: ${args.join(" ")}`, args, { env: { WINRPC_URL: "nope" }, stdin: "" });
+}
+add("help: --version, a token that is the version", ["--version"], { env: { WINRPC_TOKEN: "12345678" } });
 
 // ═══════════════════════════ what bun does before the program ═══════════════════════════
 
@@ -158,14 +180,13 @@ add("lock: a path in the URL", ["lock", "--url", "http://MOCKHOST/winrpc/"], { m
 add("lock: a path in the URL without a slash at the end", ["lock", "--url", "http://MOCKHOST/a/b"], { mock: { routes: { "GET /a/b/lock": { status: 200, json: UNLOCKED } } } });
 add("lock: two slashes at the end", ["lock", "--url", "http://MOCKHOST//"], { mock: { routes: { "GET //lock": { status: 200, json: UNLOCKED }, "GET /lock": { status: 200, json: BUSY } } }, back: "bun's fetch asks for /lock where the URL says //lock" });
 add("lock: two slashes inside the path", ["lock", "--url", "http://MOCKHOST/a//b"], { mock: { routes: { "GET /a//b/lock": { status: 200, json: UNLOCKED } } }, back: "an empty path segment is not imitated" });
-// For localhost bun asks ::1 first, and 127.0.0.1 when ::1 refuses, on macOS
-// and Windows. On Linux the binary hands localhost back before it connects:
-// bun 1.4.0 asks getaddrinfo with AI_ADDRCONFIG, which glibc answers with
-// 127.0.0.1 alone where ::1 is the only IPv6 address, and bun 1.4.1 and
-// later answer localhost themselves, ::1 first (rs/src/http.rs).
-const LOCALHOST_ON_LINUX = { linux: "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses" };
-add("lock: upper-case scheme and host", ["lock", "--url", "HTTP://LOCALHOST:MOCKPORT"], { mock: ok(UNLOCKED), back: LOCALHOST_ON_LINUX });
-add("lock: localhost", ["lock", "--url", `http://${FAKE}@localhost:MOCKPORT/`], { mock: ok(UNLOCKED), back: LOCALHOST_ON_LINUX });
+// For localhost bun 1.4.1 and later ask ::1 first, and 127.0.0.1 when ::1
+// refuses. bun 1.4.0 on Linux does so only on a machine with another IPv6
+// address than ::1, so where something listens on ::1 the binary goes back
+// there, before it asks (rs/src/http.rs).
+const LOCALHOST_ON_LINUX = { linux: "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses" };
+add("lock: upper-case scheme and host", ["lock", "--url", "HTTP://LOCALHOST:MOCKPORT"], { mock: ok(UNLOCKED) });
+add("lock: localhost", ["lock", "--url", `http://${FAKE}@localhost:MOCKPORT/`], { mock: ok(UNLOCKED) });
 // The banner says `winrpc listening on http://0.0.0.0:<port>`.
 // Linux and macOS connect to it; Windows refuses, and the binary hands back.
 add("lock: the host 0.0.0.0", ["lock", "--url", `http://${FAKE}@0.0.0.0:MOCKPORT`], { mock: ok(LEASED), back: { win32: "Windows does not connect to 0.0.0.0, and a failed connection is reported in bun's words" } });
@@ -183,10 +204,9 @@ add("lock: no server", ["lock", "--url", "http://127.0.0.1:9"], { back: REFUSED 
 add("lock: no server, the URL's token masked", ["lock", "--url", `http://${FAKE}@127.0.0.1:9`], { back: REFUSED });
 add("lock: no server, WINRPC_URL", ["lock"], { env: { WINRPC_URL: `http://${FAKE}@localhost:9/x/` }, back: REFUSED });
 
-// The answers, as the client prints them. An answer that is not ok goes to
-// console.error, which bun colours on a terminal: there (in the run with
-// --tty stdout,stderr) the binary hands it back after its GET, and the
-// server is asked twice. Those cases compare which requests were made.
+// The answers, as the client prints them. Where bun's colours are not known
+// the binary hands a GET back after making it, and the server is asked
+// twice. Those cases compare which requests were made.
 const notOk = (name, args, mock, o = {}) => add(name, args, { mock, twice: true, ...o });
 notOk("lock: 401", ["lock", "--url", URL], lockAnswer(UNAUTHORIZED));
 notOk("lock: 404 of another server", ["lock", "--url", URL], lockAnswer({ status: 404, body: "<html><body>Not Found</body></html>\n", headers: [["Content-Type", "text/html"]] }));
@@ -243,12 +263,12 @@ twice("lock: a Content-Encoding", ["lock", "--url", URL], lockAnswer({ status: 2
 twice("lock: an empty reason phrase", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 500 \r\nContent-Length: 1\r\n\r\nx" }), "how bun reads an odd status line is not imitated");
 twice("lock: no reason phrase", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 500\r\nContent-Length: 1\r\n\r\nx" }), "how bun reads an odd status line is not imitated");
 twice("lock: a status of 600", ["lock", "--url", URL], lockAnswer({ raw: "HTTP/1.1 600 Odd\r\nContent-Length: 1\r\n\r\nx" }), "a status outside 200-599 is not imitated");
-twice("lock: a fraction in the answer", ["lock", "--url", URL], ok({ ...BUSY, expiresIn: 59000.5 }), "JavaScript's number formatting is not ported beyond integers");
-twice("lock: an integer beyond 2^53", ["lock", "--url", URL], lockAnswer({ status: 200, body: '{"n":18014398509481985}' }), "JavaScript's number formatting is not ported beyond integers");
+add("lock: a fraction in the answer", ["lock", "--url", URL], { mock: ok({ ...BUSY, expiresIn: 59000.5 }) });
+add("lock: numbers beyond integers", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: '{"n":[18014398509481985,1e21,1e-7,0.1,5e-324,1.7976931348623157e308,123456789012345680000,-2.5e-9]}' }) });
 twice("lock: a lone surrogate", ["lock", "--url", URL], lockAnswer({ status: 200, body: '{"s":"\\ud800"}' }), "a string with half a surrogate pair is not held");
-twice("lock: a byte order mark", ["lock", "--url", URL], lockAnswer({ status: 200, body: "﻿{}" }), "whether fetch drops a byte order mark is not imitated");
+add("lock: a byte order mark", ["lock", "--url", URL], { mock: lockAnswer({ status: 200, body: "﻿{}" }) });
 twice("lock: 423 with a holder JavaScript cannot print", ["lock", "--url", URL], lockAnswer({ status: 423, json: { holder: { toString: "x" } } }), "String() throws, and yargs reports it");
-twice("lock: the connection is closed without an answer", ["lock", "--url", URL], lockAnswer({ drop: true }), "a failed fetch is reported in bun's words", { tty: ADDRESS_SHOWN });
+add("lock: the connection is closed without an answer", ["lock", "--url", URL], { mock: lockAnswer({ drop: true }), twice: true, normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]] });
 // The TypeScript throws from res.text() here, and on macOS and Windows bun's
 // report of it places its caret and names an inner frame or not, from one
 // run to the next: those two lines are left out of the comparison.
@@ -266,10 +286,21 @@ add("lock: an https URL", ["lock", "--url", "https://127.0.0.1:9"], { back: "no 
 add("lock: a token with a space at the end", ["lock", "--url", URL], { mock: ok(UNLOCKED), env: { WINRPC_TOKEN: "fake-token " }, back: "fetch trims a header value" });
 add("lock: a lease with a tab", ["lock", "--url", URL], { mock: ok(UNLOCKED), env: { WINRPC_LEASE: "a\tb" }, back: "fetch checks a header value" });
 add("lock: a 200 to a terminal", ["lock", "--url", URL], { mock: ok(LEASED), tty: "stdout", skip: NO_TTY_ON_WINDOWS });
-add("lock: a 410 to a terminal", ["lock", "--url", URL], { mock: lockAnswer({ status: 410, json: GONE }), tty: "stderr", skip: NO_TTY_ON_WINDOWS, back: "bun colours console.error on a terminal", twice: true });
+add("lock: a 410 to a terminal", ["lock", "--url", URL], { mock: lockAnswer({ status: 410, json: GONE }), tty: "stderr", skip: NO_TTY_ON_WINDOWS });
 add("lock: a 423 to a terminal", ["lock", "--url", URL], { mock: lockAnswer({ status: 423, json: HELD }), tty: "stderr", skip: NO_TTY_ON_WINDOWS });
 add("lock: FORCE_COLOR and a 200", ["lock", "--url", URL], { mock: ok(UNLOCKED), env: { FORCE_COLOR: "1" } });
-add("lock: FORCE_COLOR and a 410", ["lock", "--url", URL], { mock: lockAnswer({ status: 410, json: GONE }), env: { FORCE_COLOR: "1" }, back: "bun colours console.error under FORCE_COLOR", twice: true });
+add("lock: FORCE_COLOR and a 410", ["lock", "--url", URL], { mock: lockAnswer({ status: 410, json: GONE }), env: { FORCE_COLOR: "1" }, back: COLOUR_ON_WINDOWS, twice: true });
+for (const [what, env, back] of [
+  ["FORCE_COLOR empty", { FORCE_COLOR: "" }],
+  ["FORCE_COLOR=true", { FORCE_COLOR: "true" }],
+  ["FORCE_COLOR=0", { FORCE_COLOR: "0" }, "FORCE_COLOR=0 is not imitated"],
+  ["FORCE_COLOR and NO_COLOR", { FORCE_COLOR: "1", NO_COLOR: "1" }, "bun warns about the two together"],
+]) add(`colour: a refusal with ${what}`, ["lock"], { env, back: back ?? COLOUR_ON_WINDOWS });
+for (const [what, env, back] of [["NO_COLOR=1", { NO_COLOR: "1" }], ["NO_COLOR empty", { NO_COLOR: "" }], ["NO_COLOR=maybe", { NO_COLOR: "maybe" }, "a value of NO_COLOR that is not imitated"], ["no variable", {}]]) {
+  add(`colour: a refusal to a terminal with ${what}`, ["lock"], { env, tty: "stderr", skip: NO_TTY_ON_WINDOWS, back });
+  add(`colour: a usage error to a terminal with ${what}`, ["lock", "frob"], { env, tty: "stdout,stderr", skip: NO_TTY_ON_WINDOWS, back });
+}
+add("colour: a refusal, stdout alone a terminal", ["lock"], { tty: "stdout", skip: NO_TTY_ON_WINDOWS, back: "whether bun colours standard error then is not known" });
 notOk("lock: NO_COLOR and a 410", ["lock", "--url", URL], lockAnswer({ status: 410, json: GONE }), { env: { NO_COLOR: "1" } });
 
 // ═══════════════════════════ the server's version (src/peer.ts) ═══════════════════════════
@@ -281,10 +312,7 @@ notOk("lock: NO_COLOR and a 410", ["lock", "--url", URL], lockAnswer({ status: 4
 // without them, and the client says nothing more. The client, run from this
 // checkout, is `<package.json's version>+checkout`, and every request log
 // shows the two headers it sends. A server older than the client, or on
-// another protocol, gets a notice through console.error before the answer,
-// which bun colours on a terminal: there (in the run with --tty
-// stdout,stderr) the binary hands it back after its GET, and the server is
-// asked twice. These cases compare which requests were made.
+// another protocol, gets a notice through console.error before the answer.
 const says = (version, protocol, reply = { status: 200, json: UNLOCKED }) => ({
   ...reply,
   headers: [...(reply.headers || []), ...(version === undefined ? [] : [["X-Winrpc-Version", version]]), ...(protocol === undefined ? [] : [["X-Winrpc-Protocol", protocol]])],
@@ -329,13 +357,12 @@ peer("NO_COLOR and an older server", says("0.0.1", "1"), { env: { NO_COLOR: "1" 
 // a server is older by its version depends on the package the binary
 // belongs to, which is a stand-in of version 0.0.0 where the runner checks
 // who answers (--handback).
-peer("FORCE_COLOR and a server on an older protocol", says("0.0.1", "0"), { env: { FORCE_COLOR: "1" }, back: "bun colours console.error under FORCE_COLOR" });
-peer("a server on an older protocol, to a terminal", says("0.0.1", "0"), { tty: "stderr", skip: NO_TTY_ON_WINDOWS, back: "bun colours console.error on a terminal" });
+peer("FORCE_COLOR and a server on an older protocol", says("0.0.1", "0"), { env: { FORCE_COLOR: "1" }, back: COLOUR_ON_WINDOWS });
+peer("a server on an older protocol, to a terminal", says("0.0.1", "0"), { tty: "stderr", skip: NO_TTY_ON_WINDOWS });
 peer("a newer server to a terminal", says("999.0.0", "1"), { tty: "stderr", skip: NO_TTY_ON_WINDOWS });
 add("peer: ahk-repl says it once for three lines", ["ahk-repl", URL], {
   mock: { routes: { "POST /ahk-eval": says("0.0.1", "1", { status: 200, json: { ok: true, stdout: "done", stderr: "", exitCode: 0 } }) } },
   stdin: "MsgBox 1\nMsgBox 2\nMsgBox 3\n",
-  back: "a request that changes something is sent by the JavaScript",
   after: ["sort <ROOT>/requests.log"],
   normalize: THE_ADDRESS,
 });
@@ -375,47 +402,174 @@ add("ahk-repl: no URL, a lease", ["ahk-repl", "--lease", "abc"], { stdin: "MsgBo
 add("ahk-repl: not a URL", ["ahk-repl", "nope"], { stdin: "MsgBox 1\n" });
 add("ahk-repl: an empty WINRPC_URL", ["ahk-repl"], { env: { WINRPC_URL: "" }, stdin: "MsgBox 1\n" });
 
-// ═══════════════════════════ what changes something: the JavaScript sends it ═══════════════════════════
+// ═══════════════════════════ what changes something ═══════════════════════════
+//
+// The binary sends these itself, once: their logs are compared as they are,
+// not as `sort -u`. Whatever may go back does so before the request.
 
 const ACQUIRED = { ok: true, lease: "0123456789abcdef0123456789abcdef", owner: "flow-a", label: "file picker", acquired_at: "2026-11-27T10:00:00.000Z", expires_at: "2026-11-27T10:02:00.000Z" };
-const sends = "a request that changes something is sent by the JavaScript";
-add("lock acquire: --owner", ["lock", "acquire", "--owner", "flow-a", "--url", TOKEN_URL], { mock: { routes: { "POST /lock/acquire": { status: 200, json: ACQUIRED } } }, back: sends });
-add("lock acquire: every option", ["lock", "acquire", "--owner=flow-a", "--label", "file picker", "--ttl", "90", "--wait", "2.5", "--url", TOKEN_URL], { mock: { routes: { "POST /lock/acquire": { status: 200, json: ACQUIRED } } }, back: sends });
-add("lock acquire: 423", ["lock", "acquire", "--owner", "flow-b", "--url", URL], { mock: { routes: { "POST /lock/acquire": { status: 423, json: HELD } } }, back: sends });
-add("lock renew: a lease", ["lock", "renew", "0123456789abcdef0123456789abcdef", "--ttl", "60", "--url", URL], { mock: { routes: { "POST /lock/renew": { status: 200, json: { ...ACQUIRED, lease: undefined } } } }, back: sends });
-add("lock renew: 410", ["lock", "renew", "--url", URL], { env: { WINRPC_LEASE: "fffffffffffffffffffffffffffffff0" }, mock: { routes: { "POST /lock/renew": { status: 410, json: GONE } } }, back: sends });
-add("lock release: WINRPC_LEASE", ["lock", "release", "--url", URL], { env: { WINRPC_LEASE: "0123456789abcdef0123456789abcdef" }, mock: { routes: { "POST /lock/release": { status: 200, json: { ok: true } } } }, back: sends });
-const EVAL_OK = { routes: { "POST /ahk-eval": { status: 200, json: { ok: true, stdout: "done", stderr: "", exitCode: 0 } } } };
-add("ahk-repl: lines through a pipe", ["ahk-repl", URL], { mock: EVAL_OK, stdin: "MsgBox 1\n\n  WinGetTitle  \n", back: sends, after: ["sort <ROOT>/requests.log"] });
-add("ahk-repl: the lease", ["ahk-repl", "--lease", "0123456789abcdef0123456789abcdef", TOKEN_URL], { mock: EVAL_OK, stdin: "MsgBox 1\n", back: sends });
-add("ahk-repl: 423", ["ahk-repl", TOKEN_URL], { mock: { routes: { "POST /ahk-eval": { status: 423, json: HELD } } }, stdin: "MsgBox 1\n", back: sends });
-add("ahk-repl: an empty stdin", ["ahk-repl", URL], { mock: EVAL_OK, stdin: "", back: "ahk-repl with a URL reads stdin" });
+const LEASE = ACQUIRED.lease;
+const post = (path, reply) => ({ routes: { [`POST ${path}`]: reply } });
+const acquires = post("/lock/acquire", { status: 200, json: ACQUIRED });
+const acquire = (name, args, o = {}) => add(`lock acquire: ${name}`, ["lock", "acquire", "--owner", "flow-a", "--url", URL, ...args], { mock: acquires, ...o });
+add("lock acquire: --owner", ["lock", "acquire", "--owner", "flow-a", "--url", TOKEN_URL], { mock: acquires });
+add("lock acquire: every option", ["lock", "acquire", "--owner=flow-a", "--label", "file picker", "--ttl", "90", "--wait", "2.5", "--url", TOKEN_URL], { mock: acquires });
+acquire("--ttl and --wait of 0", ["--ttl", "0", "--wait=0"]);
+acquire("negative seconds", ["--ttl", "-5", "--wait=-0"]);
+acquire("fractions", ["--ttl", "0.001", "--wait", "1.0005"]);
+acquire("hexadecimal and exponent", ["--ttl", "0x10", "--wait", "1e3"]);
+acquire("seconds that are no number are null", ["--ttl", "abc", "--wait", "1s"]);
+acquire("seconds beyond any number", ["--ttl", "1e400", "--wait", "1e22"]);
+acquire("--ttl without a value", ["--ttl"]);
+acquire("--ttl given twice", ["--ttl", "1", "--ttl", "2"], { back: "an option given twice is an array" });
+acquire("--no-label", ["--no-label"], { back: "--no-label is false, not text" });
+acquire("an empty label", ["--label="]);
+acquire("--label without a value", ["--label"]);
+acquire("a label to escape", ["--label", 'say "hi" \\ back\tslash \u00e9\u2028\ud83d\ude00\u007f']);
+acquire("a label that is a number", ["--label", "007"]);
+acquire("a label in quotes", ["--label='q'"]);
+acquire("a lease argument is not sent", [LEASE]);
+acquire("WINRPC_LEASE and WINRPC_TOKEN", [], { env: { WINRPC_LEASE: LEASE, WINRPC_TOKEN: FAKE } });
+acquire("--url.x", ["--url.x"], { back: "--url.x makes an object" });
+add("lock acquire: under a path", ["lock", "acquire", "--owner", "x", "--url", "http://MOCKHOST/winrpc/"], { mock: post("/winrpc/lock/acquire", { status: 200, json: ACQUIRED }) });
+add("lock acquire: an empty --owner", ["lock", "acquire", "--owner=", "--url", URL]);
+add("lock acquire: localhost", ["lock", "acquire", "--owner", "x", "--url", "http://localhost:MOCKPORT"], { mock: acquires });
+add("lock acquire: an answer with half a surrogate pair is not asked for twice", ["lock", "acquire", "--owner", "x", "--url", URL], { mock: post("/lock/acquire", { status: 200, body: '{"n":1.5,"s":"\\ud83d\\ude00"}' }) });
+const refused = (name, reply, o = {}) => add(`lock acquire: ${name}`, ["lock", "acquire", "--owner", "flow-b", "--url", URL], { mock: post("/lock/acquire", reply), normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]], ...o });
+refused("423", { status: 423, json: HELD });
+refused("423 that is not JSON", { status: 423, body: "locked" });
+refused("401", UNAUTHORIZED);
+refused("400", { status: 400, json: { ok: false, error: "owner is required" } });
+refused("500 with an empty body", { status: 500, body: "" });
+refused("a 200 that is not JSON", { status: 200, body: "hello" });
+refused("204", { status: 204 });
+refused("chunked", { chunks: ['{"ok":', "true}"] });
+refused("no length", { close: true, body: '{"ok":true}' });
+refused("closed without an answer", { drop: true });
+refused("an older server", { status: 200, json: ACQUIRED, headers: [["X-Winrpc-Version", "0.0.1"], ["X-Winrpc-Protocol", "0"]] });
+refused("an older server, held", { status: 423, json: HELD, headers: [["X-Winrpc-Version", "0.0.1"], ["X-Winrpc-Protocol", "0"]] });
+refused("FORCE_COLOR and a 410", { status: 410, json: GONE }, { env: { FORCE_COLOR: "1" }, back: COLOUR_ON_WINDOWS });
+refused("a terminal and a 410", { status: 410, json: GONE }, { tty: "stderr", skip: NO_TTY_ON_WINDOWS });
+refused("a token masked in the answer", { status: 409, body: `no ${FAKE}` }, { env: { WINRPC_TOKEN: FAKE } });
+refused("a proxy", { status: 200, json: ACQUIRED }, { env: { NO_PROXY: "*" }, back: "fetch may go through a proxy" });
+refused("a header fetch trims", { status: 200, json: ACQUIRED }, { env: { WINRPC_LEASE: "x " }, back: "fetch trims a header value" });
+add("lock acquire: no server", ["lock", "acquire", "--owner", "x", "--url", "http://127.0.0.1:9"], { back: REFUSED });
+add("lock acquire: standard output full", ["lock", "acquire", "--owner", "x", "--url", URL], { mock: { ...acquires, pipe: { stream: "stdout", fill: 65536 } }, back: { linux: "bun on Linux loses what the pipe has no room for" } });
+add("lock acquire: standard output with room", ["lock", "acquire", "--owner", "x", "--url", URL], { mock: { ...acquires, pipe: { stream: "stdout", fill: 0 } } });
+const renews = post("/lock/renew", { status: 200, json: { ...ACQUIRED, lease: undefined } });
+add("lock renew: a lease", ["lock", "renew", LEASE, "--ttl", "60", "--url", URL], { mock: renews });
+add("lock renew: no --ttl", ["lock", "renew", LEASE, "--url", URL], { mock: renews });
+add("lock renew: --ttl that is no number", ["lock", "renew", LEASE, "--ttl=x", "--url", URL], { mock: renews });
+add("lock renew: a lease that reads as a number", ["lock", "renew", "0012", "--url", URL], { mock: renews });
+add("lock renew: the lease argument wins over WINRPC_LEASE", ["lock", "renew", LEASE, "--url", URL], { mock: renews, env: { WINRPC_LEASE: "other" } });
+add("lock renew: an empty lease argument", ["lock", "renew", "", "--url", URL], { mock: renews, env: { WINRPC_LEASE: "other" } });
+add("lock renew: 410", ["lock", "renew", "--url", URL], { env: { WINRPC_LEASE: "fffffffffffffffffffffffffffffff0" }, mock: post("/lock/renew", { status: 410, json: GONE }) });
+add("lock release: WINRPC_LEASE", ["lock", "release", "--url", URL], { env: { WINRPC_LEASE: LEASE }, mock: post("/lock/release", { status: 200, json: { ok: true } }) });
+add("lock release: --ttl is not sent", ["lock", "release", LEASE, "--ttl", "5", "--url", TOKEN_URL], { mock: post("/lock/release", { status: 200, json: { ok: true } }) });
 
-// ═══════════════════════════ the rest goes to yargs ═══════════════════════════
+const evals = (reply) => post("/ahk-eval", reply);
+const EVAL_OK = evals({ status: 200, json: { ok: true, stdout: "done", stderr: "", exitCode: 0 } });
+const repl = (name, stdin, mock, o = {}) => add(`ahk-repl: ${name}`, ["ahk-repl", URL], { mock, stdin, after: ["sort <ROOT>/requests.log"], normalize: [["127\\.0\\.0\\.1:\\d+", "MOCKHOST"]], ...o });
+repl("lines through a pipe", "MsgBox 1\n\n  WinGetTitle  \n", EVAL_OK);
+repl("the last line without an end", "MsgBox 1\nMsgBox 2", EVAL_OK);
+repl("CRLF, CR and the separators of Unicode", "a1\r\nb2\rc3\u2028d4\u2029e5\r\n", EVAL_OK);
+repl("a byte order mark and odd spaces", "\ufeffa1\u00a0\n\u3000\nb\u0085\n\tc 3\u000b\n", EVAL_OK);
+repl("letters beyond ASCII", "MsgBox \u00e9\u9375\ud83d\ude00\n", EVAL_OK);
+// Into a terminal (the run with --tty) the JavaScript answers, on both sides,
+// and its readline takes forty lines at once now in this order, now in that.
+const MANY_LINES = false;
+repl("forty lines", Array.from({ length: 40 }, (_, i) => `Send ${i}\n`).join(""), EVAL_OK, { tty: MANY_LINES });
+repl("a long line", `x${"0".repeat(100000)}\n`, EVAL_OK);
+repl("an empty stdin", "", EVAL_OK);
+repl("blank lines only", "\n \r\n\t\n", EVAL_OK);
+add("ahk-repl: the lease", ["ahk-repl", "--lease", LEASE, TOKEN_URL], { mock: EVAL_OK, stdin: "MsgBox 1\n" });
+add("ahk-repl: WINRPC_URL, WINRPC_TOKEN and WINRPC_LEASE", ["ahk-repl"], { mock: EVAL_OK, stdin: "MsgBox 1\n", env: { WINRPC_URL: URL, WINRPC_TOKEN: FAKE, WINRPC_LEASE: LEASE } });
+add("ahk-repl: an empty --lease hides WINRPC_LEASE", ["ahk-repl", "--lease=", URL], { mock: EVAL_OK, stdin: "MsgBox 1\n", env: { WINRPC_LEASE: LEASE } });
+add("ahk-repl: 423", ["ahk-repl", TOKEN_URL], { mock: inFiles(evals({ status: 423, json: HELD })), stdin: "MsgBox 1\n" });
+add("ahk-repl: --lease given twice", ["ahk-repl", "--lease", "a", "--lease", "b", URL], { mock: EVAL_OK, stdin: "x\n", back: "an option given twice is an array" });
+for (const [what, reply] of [
+  ["stdout and stderr with their line ends", { json: { ok: true, stdout: "a\nb\n", stderr: "warn\n" } }],
+  ["stdout and stderr without", { json: { ok: true, stdout: "a\r\nb", stderr: "warn" } }],
+  ["a failure with stderr", { status: 500, json: { ok: false, stdout: "", stderr: "boom", exitCode: 1 } }],
+  ["a failure without stderr", { json: { ok: false, stdout: "out", stderr: "", exitCode: 3 } }],
+  ["a failure without an exit code", { json: { ok: false } }],
+  ["a failure with a null exit code", { json: { ok: false, exitCode: null } }],
+  ["an exit code that is a fraction", { json: { ok: false, exitCode: 0.5 } }],
+  ["ok that is not false", { json: { ok: 0, exitCode: 3 } }],
+  ["nothing to say", { json: {} }],
+  ["the token is not masked here", { json: { ok: true, stdout: `Bearer ${FAKE}` } }],
+  ["half a surrogate pair", { body: '{"stdout":"a\\ud800b","stderr":"\\udc00\\ud83d\\ude00"}' }],
+  ["text that is not JSON", { status: 500, body: "oops" }],
+  ["a 401", UNAUTHORIZED],
+  ["an empty body", { body: "" }],
+  ["204", { status: 204 }],
+  ["205", { raw: "HTTP/1.1 205 Reset Content\r\n\r\n" }],
+  ["spaces only", { body: " \n" }],
+  ["a byte order mark", { body: '\ufeff{"stdout":"x"}' }],
+  ["null", { body: "null" }],
+  ["a number", { body: "5" }],
+  ["a string", { body: '"stdout"' }],
+  ["a list", { body: '[{"stdout":"x"}]' }],
+  ["stdout that is a number", { json: { stdout: 5, stderr: "never shown" } }],
+  ["stderr that is a list", { json: { ok: false, stdout: "shown", stderr: ["a"] } }],
+  ["a body cut short", { raw: 'HTTP/1.1 200 OK\r\nContent-Length: 50\r\n\r\n{"stdout":"x"}' }],
+  ["chunked", { chunks: ['{"stdout":', '"x"}'] }],
+  ["no length", { close: true, body: '{"stdout":"x"}' }],
+]) {
+  repl(`an answer: ${what}`, "MsgBox 1\n", evals(reply), { env: { WINRPC_TOKEN: FAKE } });
+}
+// bun 1.4.0 says it without \"ECONNRESET: \" in front; 1.4.5 and 1.5.0 as the binary.
+repl("the connection closed without an answer", "MsgBox 1\n", evals({ drop: true }));
+repl("FORCE_COLOR and an older server", "MsgBox 1\nMsgBox 2\n", evals({ json: { stdout: "x" }, headers: [["X-Winrpc-Version", "0.0.1"], ["X-Winrpc-Protocol", "0"]] }), { env: { FORCE_COLOR: "1" }, back: COLOUR_ON_WINDOWS });
+repl("localhost", "MsgBox 1\n", EVAL_OK);
+cases[cases.length - 1].args = ["ahk-repl", "http://localhost:MOCKPORT"];
+add("ahk-repl: standard output a terminal", ["ahk-repl", URL], { mock: EVAL_OK, stdin: "MsgBox 1\n", tty: "stdout", skip: NO_TTY_ON_WINDOWS, back: "readline echoes and edits" });
+add("ahk-repl: standard error a terminal", ["ahk-repl", URL], { mock: EVAL_OK, stdin: "MsgBox 1\n", tty: "stderr", skip: NO_TTY_ON_WINDOWS });
+add("ahk-repl: no server", ["ahk-repl", "http://127.0.0.1:9"], { stdin: "MsgBox 1\n", back: REFUSED });
+add("ahk-repl: no server and nothing to send", ["ahk-repl", "http://127.0.0.1:9"], { stdin: "", back: REFUSED });
+add("ahk-repl: a proxy", ["ahk-repl", URL], { mock: EVAL_OK, stdin: "x\n", env: { https_proxy: "http://127.0.0.1:9" }, back: "fetch may go through a proxy" });
+add("ahk-repl: an https URL", ["ahk-repl", "https://127.0.0.1:9"], { stdin: "", back: "no TLS in the binary" });
 
-const yargs = "yargs's own reading of the command line";
-for (const [what, args] of [
+// ═══════════════════════════ yargs's reading of the command line ═══════════════════════════
+//
+// No line here may be one that yargs takes for `serve` or `tray` without an
+// error: that would start a server on every address of the machine, or the
+// tray. (Hence no line with `--` in front, which bun or yargs may drop.)
+// rs/src/testdata/cli.json holds what yargs makes of some 10,000 command
+// lines, and cargo test replays them; here, that what is printed is the same.
+
+for (const [what, args, back] of [
   ["serve with an unknown option", ["serve", "--bogus"]],
   ["tray with an unknown option", ["tray", "--bogus"]],
   ["an unknown option alone", ["--bogus"]],
+  ["two unknown options and a word", ["--bogus", "--other=1", "word"]],
+  ["an unknown option in camel case", ["lock", "--some-thing", "1"]],
+  ["unknown short options", ["lock", "-abc"]],
   ["an unknown command", ["frobnicate"]],
+  ["an empty word", ["lock", "show", "x", ""]],
   ["lock with an unknown action", ["lock", "frob"]],
+  ["lock with an action in upper case", ["lock", "SHOW"]],
   ["lock with an unknown option", ["lock", "--bogus", "1"]],
   ["lock --url without a value", ["lock", "--url"]],
-  ["lock --url twice", ["lock", "--url", "http://127.0.0.1:9", "--url", "http://127.0.0.1:9"]],
+  ["lock --url twice", ["lock", "--url", "http://127.0.0.1:9", "--url", "http://127.0.0.1:9"], "an option given twice is an array"],
   ["lock with three positionals", ["lock", "show", "a", "b"]],
   ["lock --ttl that is not a number", ["lock", "--ttl", "abc"]],
   ["lock -- show", ["lock", "--", "show"]],
+  ["lock --no-url", ["lock", "--no-url"], "--no-url is false, not text"],
+  ["an option that chokes yargs", ["lock", "--to-string"], "yargs throws a TypeError"],
+  ["an option beyond ASCII", ["lock", "--\u00fcrl", "x"], "camel case beyond ASCII is not imitated"],
   ["ahk-repl with two URLs", ["ahk-repl", "http://127.0.0.1:9", "http://127.0.0.1:9"]],
-  ["ahk-repl --url", ["ahk-repl", "--url", "http://127.0.0.1:9"]],
+  ["ahk-repl --url, a positional by its name", ["ahk-repl", "--url", "nope"]],
   // The binary runs `upgrade` itself only as `upgrade [--check] [--to
   // <version>]`, which asks npm, so no case runs that.
   ["upgrade --help", ["upgrade", "--help"]],
   ["upgrade with an unknown option", ["upgrade", "--chek"]],
   ["upgrade with a positional", ["upgrade", "1.2.3"]],
 ]) {
-  add(`yargs: ${what}`, args, { back: yargs, stdin: "" });
+  add(`yargs: ${what}`, args, { back, stdin: "" });
 }
+add("yargs: a usage error in German", ["lock", "frob"], { env: { LANG: "de_DE.UTF-8" }, back: "yargs speaks German" });
+add("yargs: a usage error, the token masked", ["lock", FAKE], { env: { WINRPC_TOKEN: FAKE } });
 
 // ═══════════════════════════ the .env files bun loads ═══════════════════════════
 //
@@ -595,7 +749,7 @@ body("423: a string", '"held"', { status: 423 });
 body("423: a number", "5", { status: 423 });
 body("423: toString beside the holder", '{"toString":1,"holder":"x"}', { status: 423 });
 body("423: infinities", '{"label":1e400,"holder":-1e400}', { status: 423 });
-body("423: a fraction goes back", '{"holder":1e-7}', { status: 423, back: "JavaScript's number formatting is not ported beyond integers" });
+body("423: a fraction", '{"holder":1e-7}', { status: 423 });
 body("423: toString deep inside goes back", '{"holder":[[{"toString":1}]]}', { status: 423, back: "String() throws, and yargs reports it" });
 
 verify("lock: overlapping secrets of the token and the URL", ["lock", "--url", URL], {
@@ -612,8 +766,8 @@ verify("lock: release with the lease toString, an invalid URL", ["lock", "releas
 verify("lock: renew 0, an invalid URL", ["lock", "renew", "0", "--url", "notaurl"]);
 verify("lock: acquire --owner 0, an invalid URL", ["lock", "acquire", "--owner", "0", "--url", "notaurl"]);
 verify("lock: show with a fractional --ttl", ["lock", "show", "--ttl", "0.5", "--url", URL], { mock: ok(UNLOCKED) });
-verify("lock: --label= goes back", ["lock", "--label=", "--url", "notaurl"], { back: "yargs's own reading of the command line" });
-verify("lock: --label=-x goes back", ["lock", "--label=-x", "--url", "notaurl"], { back: "yargs's own reading of the command line" });
+verify("lock: --label= before an invalid URL", ["lock", "--label=", "--url", "notaurl"]);
+verify("lock: --label=-x before an invalid URL", ["lock", "--label=-x", "--url", "notaurl"]);
 verify("ahk-repl: --lease= before an invalid URL", ["ahk-repl", "--lease=x", "notaurl"], { stdin: "MsgBox 1\n" });
 verify("ahk-repl: a URL that yargs could read as a number", ["ahk-repl", "1e3"], { stdin: "" });
 verify("ahk-repl: a URL that is __proto__", ["ahk-repl", "__proto__"], { stdin: "" });
@@ -627,7 +781,7 @@ for (const [what, env, back] of [
   ["TERM=dumb and NO_COLOR", { TERM: "dumb", NO_COLOR: "1" }],
   ["JSC_useJIT=0", { JSC_useJIT: "0" }],
   ["LANG=EN_us goes back", { LANG: "EN_us" }, "a locale spelling not compared"],
-  ["PORT=012371 goes back", { PORT: "012371" }, "the default of --port comes from PORT"],
+  ["PORT=012371", { PORT: "012371" }],
   // The home directory is USERPROFILE on Windows, which the runner sets.
   ["HOME unset goes back", { HOME: null }, { linux: "no home directory", darwin: "no home directory" }],
 ]) {

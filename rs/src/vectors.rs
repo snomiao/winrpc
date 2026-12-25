@@ -1,11 +1,12 @@
 //! What bun says, recorded by rs/vectors.gen.mjs into testdata/vectors.json,
-//! against what the port says: `new URL`, `redactUrl` and `knownSecrets`
-//! for thousands of inputs. A text the URL reader is not sure of proves
-//! nothing (it hands back); every other answer has to be bun's.
+//! against what the port says: `new URL`, `redactUrl`, `knownSecrets`,
+//! `Number` and `parseInt` for thousands of inputs. A text the URL reader is
+//! not sure of proves nothing (it hands back); every other answer has to be
+//! bun's.
 
 use crate::json::{parse_js, Json};
 use crate::machine::Env;
-use crate::{redact, url};
+use crate::{js, redact, url};
 
 const VECTORS: &str = include_str!("testdata/vectors.json");
 
@@ -76,4 +77,15 @@ fn known_secrets_as_redact_ts() {
         }
     }
     assert!(compared > 50, "{compared}");
+}
+
+#[test]
+fn numbers_as_javascript() {
+    let rows = rows("numbers");
+    assert!(rows.len() > 1000);
+    for row in &rows {
+        let input = text(&row[0]);
+        assert_eq!(js::num_to_string(js::string_to_number(input)), text(&row[1]), "Number({input:?})");
+        assert_eq!(js::num_to_string(js::parse_int(input)), text(&row[2]), "parseInt({input:?})");
+    }
 }

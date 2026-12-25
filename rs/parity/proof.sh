@@ -11,7 +11,8 @@
 #
 # First rs/parity.json is checked to be what rs/parity.gen.mjs writes, and
 # rs/src/testdata/vectors.json what rs/vectors.gen.mjs records from this
-# bun. Then these run side by side, each into a log of its own:
+# bun, and rs/src/cli_table.rs and rs/src/testdata/cli.json what
+# rs/cli.gen.mjs makes of src/index.ts and the installed yargs. Then these run side by side, each into a log of its own:
 #
 #   lane<n>   rs/parity.json split into lanes (rs/parity/lanes.mjs), every
 #             lane run two or three times, every case behind the stand-in
@@ -24,8 +25,7 @@
 #             - on Linux and macOS, TypeScript against the binary again with
 #               standard output and standard error on a terminal (`--tty
 #               stdout,stderr`), where bun colours console.error and yargs
-#               wraps at the terminal's width, so the binary hands most of
-#               it back: what it still answers there has to be the same.
+#               wraps at the terminal's width.
 #             As many lanes as the machine has processors, at most 3 on
 #             Windows (PARITY_LANES says otherwise).
 #   unit      cargo test in rs/, on macOS and Windows (on Linux the workflow
@@ -82,6 +82,7 @@ lanes=${PARITY_LANES:-$processors}
 
 node rs/parity.gen.mjs --check || exit 1
 bun rs/vectors.gen.mjs --check || exit 1
+bun rs/cli.gen.mjs --check || exit 1
 
 # In $TMPDIR, which macOS's mktemp passes over without a template.
 logs=$(mktemp -d "${TMPDIR:-/tmp}/winrpc-proof.XXXXXX") || exit 1

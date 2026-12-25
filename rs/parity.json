@@ -411,8 +411,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "the default of --host comes from HOST"
+      ]
     },
     {
       "name": "help: serve --help with PORT set",
@@ -425,8 +424,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "the default of --port comes from PORT"
+      ]
     },
     {
       "name": "help: tray --help with PORT not a number",
@@ -439,8 +437,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "the default of --port comes from PORT (NaN)"
+      ]
     },
     {
       "name": "help: tray --help with HOST set",
@@ -479,8 +476,521 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with HOST empty",
+      "args": [
+        "--help"
       ],
-      "handback": "the default of --host comes from HOST"
+      "env": {
+        "HOST": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with HOST empty",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with HOST empty",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST empty",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with HOST=:: and PORT=0",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "HOST": "::",
+        "PORT": "0"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with HOST=:: and PORT=0",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": "::",
+        "PORT": "0"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with HOST=:: and PORT=0",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": "::",
+        "PORT": "0"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST=:: and PORT=0",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": "::",
+        "PORT": "0"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with HOST of 32 characters",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.exampl"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with HOST of 32 characters",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.exampl"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with HOST of 32 characters",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.exampl"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST of 32 characters",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.exampl"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with HOST of 33 characters",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.example"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "longer defaults than 32 characters were not compared"
+    },
+    {
+      "name": "help: serve --help with HOST of 33 characters",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.example"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "longer defaults than 32 characters were not compared"
+    },
+    {
+      "name": "help: tray --help with HOST of 33 characters",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.example"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST of 33 characters",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": "a-host-name.of-thirty-two.example"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "longer defaults than 32 characters were not compared"
+    },
+    {
+      "name": "help: --help with HOST with a space",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "HOST": "my host"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs may wrap at the space"
+    },
+    {
+      "name": "help: serve --help with HOST with a space",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": "my host"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs may wrap at the space"
+    },
+    {
+      "name": "help: tray --help with HOST with a space",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": "my host"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST with a space",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": "my host"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs may wrap at the space"
+    },
+    {
+      "name": "help: --help with HOST that is the token",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "HOST": "fake-token-0123456789abcdef",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with HOST that is the token",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "HOST": "fake-token-0123456789abcdef",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with HOST that is the token",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "HOST": "fake-token-0123456789abcdef",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with HOST that is the token",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "HOST": "fake-token-0123456789abcdef",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with PORT empty",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "PORT": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with PORT empty",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "PORT": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with PORT empty",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "PORT": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with PORT empty",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "PORT": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with PORT=0x1F90",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "PORT": "0x1F90"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with PORT=0x1F90",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "PORT": "0x1F90"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with PORT=0x1F90",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "PORT": "0x1F90"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with PORT=0x1F90",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "PORT": "0x1F90"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with PORT= -12.9abc",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "PORT": " -12.9abc"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with PORT= -12.9abc",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "PORT": " -12.9abc"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with PORT= -12.9abc",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "PORT": " -12.9abc"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with PORT= -12.9abc",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "PORT": " -12.9abc"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help with PORT of 25 digits",
+      "args": [
+        "--help"
+      ],
+      "env": {
+        "PORT": "1234567890123456789012345"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --help with PORT of 25 digits",
+      "args": [
+        "serve",
+        "--help"
+      ],
+      "env": {
+        "PORT": "1234567890123456789012345"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: tray --help with PORT of 25 digits",
+      "args": [
+        "tray",
+        "--help"
+      ],
+      "env": {
+        "PORT": "1234567890123456789012345"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "usage: --bogus with PORT of 25 digits",
+      "args": [
+        "--bogus"
+      ],
+      "env": {
+        "PORT": "1234567890123456789012345"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "help: YARGS_DISABLE_WRAP",
@@ -506,8 +1016,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs wraps at the terminal's width"
+      ]
     },
     {
       "name": "help: stderr is a terminal",
@@ -530,8 +1039,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: help",
@@ -540,8 +1048,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: lock help",
@@ -551,8 +1058,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: lock show --help",
@@ -563,8 +1069,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: --help twice",
@@ -574,8 +1079,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: --version",
@@ -584,8 +1088,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "help: --help of an unknown command",
@@ -595,8 +1098,119 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: lock --version",
+      "args": [
+        "lock",
+        "--version"
       ],
-      "handback": "yargs's own reading of the command line"
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: serve --version --port x",
+      "args": [
+        "serve",
+        "--version",
+        "--port",
+        "x"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --version help",
+      "args": [
+        "--version",
+        "help"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --version --bogus",
+      "args": [
+        "--version",
+        "--bogus"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: lock --no-version",
+      "args": [
+        "lock",
+        "--no-version"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: lock --no-help",
+      "args": [
+        "lock",
+        "--no-help"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --help=false lock",
+      "args": [
+        "--help=false",
+        "lock"
+      ],
+      "env": {
+        "WINRPC_URL": "nope"
+      },
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "help: --version, a token that is the version",
+      "args": [
+        "--version"
+      ],
+      "env": {
+        "WINRPC_TOKEN": "12345678"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "bun: --help with BUN_OPTIONS",
@@ -1036,10 +1650,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
-      }
+      ]
     },
     {
       "name": "lock: localhost",
@@ -1053,10 +1664,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
-      }
+      ]
     },
     {
       "name": "lock: the host 0.0.0.0",
@@ -1104,7 +1712,7 @@
         "cat <ROOT>/requests.log"
       ],
       "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
+        "linux": "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses"
       }
     },
     {
@@ -1121,7 +1729,7 @@
         "cat <ROOT>/requests.log"
       ],
       "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
+        "linux": "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses"
       }
     },
     {
@@ -1138,7 +1746,7 @@
         "cat <ROOT>/requests.log"
       ],
       "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
+        "linux": "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses"
       }
     },
     {
@@ -1169,7 +1777,7 @@
         "sort -u <ROOT>/requests.log"
       ],
       "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
+        "linux": "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses"
       }
     },
     {
@@ -1803,24 +2411,22 @@
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"json\":{\"locked\":true,\"holder\":\"ahk-eval\",\"pid\":4242,\"host\":\"WINBOX\",\"expiresIn\":59000.5,\"lease\":null}}}}"
       },
       "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "JavaScript's number formatting is not ported beyond integers"
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
-      "name": "lock: an integer beyond 2^53",
+      "name": "lock: numbers beyond integers",
       "args": [
         "lock",
         "--url",
         "http://MOCKHOST"
       ],
       "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"body\":\"{\\\"n\\\":18014398509481985}\"}}}"
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"body\":\"{\\\"n\\\":[18014398509481985,1e21,1e-7,0.1,5e-324,1.7976931348623157e308,123456789012345680000,-2.5e-9]}\"}}}"
       },
       "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "JavaScript's number formatting is not ported beyond integers"
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock: a lone surrogate",
@@ -1848,9 +2454,8 @@
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"status\":200,\"body\":\"﻿{}\"}}}"
       },
       "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "whether fetch drops a byte order mark is not imitated"
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock: 423 with a holder JavaScript cannot print",
@@ -1877,11 +2482,15 @@
       "env": {
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"GET /lock\":{\"drop\":true}}}"
       },
-      "tty": false,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
       "after": [
         "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "a failed fetch is reported in bun's words"
+      ]
     },
     {
       "name": "lock: a body shorter than its length",
@@ -2065,9 +2674,8 @@
         "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
       },
       "after": [
-        "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "bun colours console.error on a terminal"
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock: a 423 to a terminal",
@@ -2116,7 +2724,210 @@
       "after": [
         "sort -u <ROOT>/requests.log"
       ],
-      "handback": "bun colours console.error under FORCE_COLOR"
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
+    },
+    {
+      "name": "colour: a refusal with FORCE_COLOR empty",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "FORCE_COLOR": ""
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
+    },
+    {
+      "name": "colour: a refusal with FORCE_COLOR=true",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "FORCE_COLOR": "true"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
+    },
+    {
+      "name": "colour: a refusal with FORCE_COLOR=0",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "FORCE_COLOR": "0"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "FORCE_COLOR=0 is not imitated"
+    },
+    {
+      "name": "colour: a refusal with FORCE_COLOR and NO_COLOR",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "FORCE_COLOR": "1",
+        "NO_COLOR": "1"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "bun warns about the two together"
+    },
+    {
+      "name": "colour: a refusal to a terminal with NO_COLOR=1",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "NO_COLOR": "1"
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a usage error to a terminal with NO_COLOR=1",
+      "args": [
+        "lock",
+        "frob"
+      ],
+      "env": {
+        "NO_COLOR": "1"
+      },
+      "tty": "stdout,stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a refusal to a terminal with NO_COLOR empty",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "NO_COLOR": ""
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a usage error to a terminal with NO_COLOR empty",
+      "args": [
+        "lock",
+        "frob"
+      ],
+      "env": {
+        "NO_COLOR": ""
+      },
+      "tty": "stdout,stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a refusal to a terminal with NO_COLOR=maybe",
+      "args": [
+        "lock"
+      ],
+      "env": {
+        "NO_COLOR": "maybe"
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "a value of NO_COLOR that is not imitated"
+    },
+    {
+      "name": "colour: a usage error to a terminal with NO_COLOR=maybe",
+      "args": [
+        "lock",
+        "frob"
+      ],
+      "env": {
+        "NO_COLOR": "maybe"
+      },
+      "tty": "stdout,stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "a value of NO_COLOR that is not imitated"
+    },
+    {
+      "name": "colour: a refusal to a terminal with no variable",
+      "args": [
+        "lock"
+      ],
+      "env": {},
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a usage error to a terminal with no variable",
+      "args": [
+        "lock",
+        "frob"
+      ],
+      "env": {},
+      "tty": "stdout,stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "colour: a refusal, stdout alone a terminal",
+      "args": [
+        "lock"
+      ],
+      "tty": "stdout",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "whether bun colours standard error then is not known"
     },
     {
       "name": "lock: NO_COLOR and a 410",
@@ -2655,7 +3466,9 @@
       "after": [
         "sort -u <ROOT>/requests.log"
       ],
-      "handback": "bun colours console.error under FORCE_COLOR"
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
     },
     {
       "name": "peer: a server on an older protocol, to a terminal",
@@ -2679,8 +3492,7 @@
       ],
       "after": [
         "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "bun colours console.error on a terminal"
+      ]
     },
     {
       "name": "peer: a newer server to a terminal",
@@ -2724,8 +3536,7 @@
       ],
       "after": [
         "sort <ROOT>/requests.log"
-      ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      ]
     },
     {
       "name": "lock: no URL",
@@ -3119,8 +3930,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      ]
     },
     {
       "name": "lock acquire: every option",
@@ -3142,8 +3952,402 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: --ttl and --wait of 0",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "0",
+        "--wait=0"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: negative seconds",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "-5",
+        "--wait=-0"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: fractions",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "0.001",
+        "--wait",
+        "1.0005"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: hexadecimal and exponent",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "0x10",
+        "--wait",
+        "1e3"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: seconds that are no number are null",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "abc",
+        "--wait",
+        "1s"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: seconds beyond any number",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "1e400",
+        "--wait",
+        "1e22"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: --ttl without a value",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: --ttl given twice",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--ttl",
+        "1",
+        "--ttl",
+        "2"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "an option given twice is an array"
+    },
+    {
+      "name": "lock acquire: --no-label",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--no-label"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "--no-label is false, not text"
+    },
+    {
+      "name": "lock acquire: an empty label",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--label="
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: --label without a value",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--label"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a label to escape",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--label",
+        "say \"hi\" \\ back\tslash é 😀"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a label that is a number",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--label",
+        "007"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a label in quotes",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--label='q'"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a lease argument is not sent",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "0123456789abcdef0123456789abcdef"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: WINRPC_LEASE and WINRPC_TOKEN",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}",
+        "WINRPC_LEASE": "0123456789abcdef0123456789abcdef",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: --url.x",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-a",
+        "--url",
+        "http://MOCKHOST",
+        "--url.x"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "--url.x makes an object"
+    },
+    {
+      "name": "lock acquire: under a path",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST/winrpc/"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /winrpc/lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: an empty --owner",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner=",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: localhost",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://localhost:MOCKPORT"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: an answer with half a surrogate pair is not asked for twice",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"body\":\"{\\\"n\\\":1.5,\\\"s\\\":\\\"\\\\ud83d\\\\ude00\\\"}\"}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock acquire: 423",
@@ -3158,10 +4362,448 @@
       "env": {
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
       },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: 423 that is not JSON",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":423,\"body\":\"locked\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: 401",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":401,\"body\":\"Unauthorized — include access token in URL: http://<token>@host:port\",\"headers\":[[\"Content-Type\",\"text/plain;charset=utf-8\"],[\"WWW-Authenticate\",\"Basic realm=\\\"winrpc\\\"\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: 400",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":400,\"json\":{\"ok\":false,\"error\":\"owner is required\"}}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: 500 with an empty body",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":500,\"body\":\"\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a 200 that is not JSON",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"body\":\"hello\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: 204",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":204}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: chunked",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"chunks\":[\"{\\\"ok\\\":\",\"true}\"]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: no length",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"close\":true,\"body\":\"{\\\"ok\\\":true}\"}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: closed without an answer",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"drop\":true}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: an older server",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: an older server, held",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: FORCE_COLOR and a 410",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":410,\"json\":{\"ok\":false,\"error\":\"no such lease (expired or released)\"}}}}",
+        "FORCE_COLOR": "1"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
       "after": [
         "cat <ROOT>/requests.log"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
+    },
+    {
+      "name": "lock acquire: a terminal and a 410",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":410,\"json\":{\"ok\":false,\"error\":\"no such lease (expired or released)\"}}}}"
+      },
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a token masked in the answer",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":409,\"body\":\"no fake-token-0123456789abcdef\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock acquire: a proxy",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}",
+        "NO_PROXY": "*"
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "fetch may go through a proxy"
+    },
+    {
+      "name": "lock acquire: a header fetch trims",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "flow-b",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}",
+        "WINRPC_LEASE": "x "
+      },
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "fetch trims a header value"
+    },
+    {
+      "name": "lock acquire: no server",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://127.0.0.1:9"
+      ],
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "a failed connection is reported in bun's words, which differ by system and by bun's version"
+    },
+    {
+      "name": "lock acquire: standard output full",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}},\"pipe\":{\"stream\":\"stdout\",\"fill\":65536}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": {
+        "linux": "bun on Linux loses what the pipe has no room for"
+      }
+    },
+    {
+      "name": "lock acquire: standard output with room",
+      "args": [
+        "lock",
+        "acquire",
+        "--owner",
+        "x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/acquire\":{\"status\":200,\"json\":{\"ok\":true,\"lease\":\"0123456789abcdef0123456789abcdef\",\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}},\"pipe\":{\"stream\":\"stdout\",\"fill\":0}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock renew: a lease",
@@ -3179,8 +4821,90 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock renew: no --ttl",
+      "args": [
+        "lock",
+        "renew",
+        "0123456789abcdef0123456789abcdef",
+        "--url",
+        "http://MOCKHOST"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/renew\":{\"status\":200,\"json\":{\"ok\":true,\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock renew: --ttl that is no number",
+      "args": [
+        "lock",
+        "renew",
+        "0123456789abcdef0123456789abcdef",
+        "--ttl=x",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/renew\":{\"status\":200,\"json\":{\"ok\":true,\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock renew: a lease that reads as a number",
+      "args": [
+        "lock",
+        "renew",
+        "0012",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/renew\":{\"status\":200,\"json\":{\"ok\":true,\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock renew: the lease argument wins over WINRPC_LEASE",
+      "args": [
+        "lock",
+        "renew",
+        "0123456789abcdef0123456789abcdef",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/renew\":{\"status\":200,\"json\":{\"ok\":true,\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}",
+        "WINRPC_LEASE": "other"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock renew: an empty lease argument",
+      "args": [
+        "lock",
+        "renew",
+        "",
+        "--url",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/renew\":{\"status\":200,\"json\":{\"ok\":true,\"owner\":\"flow-a\",\"label\":\"file picker\",\"acquired_at\":\"2026-11-27T10:00:00.000Z\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}",
+        "WINRPC_LEASE": "other"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "lock renew: 410",
@@ -3196,8 +4920,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      ]
     },
     {
       "name": "lock release: WINRPC_LEASE",
@@ -3213,8 +4936,25 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "lock release: --ttl is not sent",
+      "args": [
+        "lock",
+        "release",
+        "0123456789abcdef0123456789abcdef",
+        "--ttl",
+        "5",
+        "--url",
+        "http://fake-token-0123456789abcdef@MOCKHOST"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /lock/release\":{\"status\":200,\"json\":{\"ok\":true}}}}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "ahk-repl: lines through a pipe",
@@ -3226,10 +4966,176 @@
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
       },
       "stdin": "MsgBox 1\n\n  WinGetTitle  \n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
       "after": [
         "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: the last line without an end",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "MsgBox 1\nMsgBox 2",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: CRLF, CR and the separators of Unicode",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "a1\r\nb2\rc3 d4 e5\r\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: a byte order mark and odd spaces",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "﻿a1 \n　\nb\n\tc 3\u000b\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: letters beyond ASCII",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "MsgBox é鍵😀\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: forty lines",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "Send 0\nSend 1\nSend 2\nSend 3\nSend 4\nSend 5\nSend 6\nSend 7\nSend 8\nSend 9\nSend 10\nSend 11\nSend 12\nSend 13\nSend 14\nSend 15\nSend 16\nSend 17\nSend 18\nSend 19\nSend 20\nSend 21\nSend 22\nSend 23\nSend 24\nSend 25\nSend 26\nSend 27\nSend 28\nSend 29\nSend 30\nSend 31\nSend 32\nSend 33\nSend 34\nSend 35\nSend 36\nSend 37\nSend 38\nSend 39\n",
+      "tty": false,
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: a long line",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an empty stdin",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: blank lines only",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "\n \r\n\t\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
     },
     {
       "name": "ahk-repl: the lease",
@@ -3245,8 +5151,39 @@
       "stdin": "MsgBox 1\n",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: WINRPC_URL, WINRPC_TOKEN and WINRPC_LEASE",
+      "args": [
+        "ahk-repl"
       ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}",
+        "WINRPC_URL": "http://MOCKHOST",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef",
+        "WINRPC_LEASE": "0123456789abcdef0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an empty --lease hides WINRPC_LEASE",
+      "args": [
+        "ahk-repl",
+        "--lease=",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}",
+        "WINRPC_LEASE": "0123456789abcdef0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "ahk-repl: 423",
@@ -3255,16 +5192,665 @@
         "http://fake-token-0123456789abcdef@MOCKHOST"
       ],
       "env": {
-        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}}}"
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":423,\"json\":{\"ok\":false,\"error\":\"ui lease held\",\"holder\":\"flow-a\",\"label\":\"file picker\",\"expires_at\":\"2026-11-27T10:02:00.000Z\"}}},\"files\":true}"
       },
       "stdin": "MsgBox 1\n",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "a request that changes something is sent by the JavaScript"
+      ]
     },
     {
-      "name": "ahk-repl: an empty stdin",
+      "name": "ahk-repl: --lease given twice",
+      "args": [
+        "ahk-repl",
+        "--lease",
+        "a",
+        "--lease",
+        "b",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "x\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "an option given twice is an array"
+    },
+    {
+      "name": "ahk-repl: an answer: stdout and stderr with their line ends",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":true,\"stdout\":\"a\\nb\\n\",\"stderr\":\"warn\\n\"}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: stdout and stderr without",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":true,\"stdout\":\"a\\r\\nb\",\"stderr\":\"warn\"}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a failure with stderr",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":500,\"json\":{\"ok\":false,\"stdout\":\"\",\"stderr\":\"boom\",\"exitCode\":1}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a failure without stderr",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":false,\"stdout\":\"out\",\"stderr\":\"\",\"exitCode\":3}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a failure without an exit code",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":false}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a failure with a null exit code",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":false,\"exitCode\":null}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: an exit code that is a fraction",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":false,\"exitCode\":0.5}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: ok that is not false",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":0,\"exitCode\":3}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: nothing to say",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: the token is not masked here",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":true,\"stdout\":\"Bearer fake-token-0123456789abcdef\"}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: half a surrogate pair",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"{\\\"stdout\\\":\\\"a\\\\ud800b\\\",\\\"stderr\\\":\\\"\\\\udc00\\\\ud83d\\\\ude00\\\"}\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: text that is not JSON",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":500,\"body\":\"oops\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a 401",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":401,\"body\":\"Unauthorized — include access token in URL: http://<token>@host:port\",\"headers\":[[\"Content-Type\",\"text/plain;charset=utf-8\"],[\"WWW-Authenticate\",\"Basic realm=\\\"winrpc\\\"\"]]}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: an empty body",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: 204",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":204}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: 205",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 205 Reset Content\\r\\n\\r\\n\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: spaces only",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\" \\n\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a byte order mark",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"﻿{\\\"stdout\\\":\\\"x\\\"}\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: null",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"null\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a number",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"5\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a string",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"\\\"stdout\\\"\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a list",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"body\":\"[{\\\"stdout\\\":\\\"x\\\"}]\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: stdout that is a number",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"stdout\":5,\"stderr\":\"never shown\"}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: stderr that is a list",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"ok\":false,\"stdout\":\"shown\",\"stderr\":[\"a\"]}}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: a body cut short",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"raw\":\"HTTP/1.1 200 OK\\r\\nContent-Length: 50\\r\\n\\r\\n{\\\"stdout\\\":\\\"x\\\"}\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: chunked",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"chunks\":[\"{\\\"stdout\\\":\",\"\\\"x\\\"}\"]}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: an answer: no length",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"close\":true,\"body\":\"{\\\"stdout\\\":\\\"x\\\"}\"}}}",
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: the connection closed without an answer",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"drop\":true}}}"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: FORCE_COLOR and an older server",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"json\":{\"stdout\":\"x\"},\"headers\":[[\"X-Winrpc-Version\",\"0.0.1\"],[\"X-Winrpc-Protocol\",\"0\"]]}}}",
+        "FORCE_COLOR": "1"
+      },
+      "stdin": "MsgBox 1\nMsgBox 2\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ],
+      "handback": {
+        "win32": "bun's colours on Windows were not compared"
+      }
+    },
+    {
+      "name": "ahk-repl: localhost",
+      "args": [
+        "ahk-repl",
+        "http://localhost:MOCKPORT"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "MsgBox 1\n",
+      "normalize": [
+        [
+          "127\\.0\\.0\\.1:\\d+",
+          "MOCKHOST"
+        ]
+      ],
+      "after": [
+        "sort <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: standard output a terminal",
       "args": [
         "ahk-repl",
         "http://MOCKHOST"
@@ -3272,11 +5858,85 @@
       "env": {
         "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
       },
+      "stdin": "MsgBox 1\n",
+      "tty": "stdout",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "readline echoes and edits"
+    },
+    {
+      "name": "ahk-repl: standard error a terminal",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}"
+      },
+      "stdin": "MsgBox 1\n",
+      "tty": "stderr",
+      "skip": {
+        "win32": "no terminal on Windows (the runner's pseudo-terminal needs Linux or macOS)"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "ahk-repl: no server",
+      "args": [
+        "ahk-repl",
+        "http://127.0.0.1:9"
+      ],
+      "stdin": "MsgBox 1\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "a failed connection is reported in bun's words, which differ by system and by bun's version"
+    },
+    {
+      "name": "ahk-repl: no server and nothing to send",
+      "args": [
+        "ahk-repl",
+        "http://127.0.0.1:9"
+      ],
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
       ],
-      "handback": "ahk-repl with a URL reads stdin"
+      "handback": "a failed connection is reported in bun's words, which differ by system and by bun's version"
+    },
+    {
+      "name": "ahk-repl: a proxy",
+      "args": [
+        "ahk-repl",
+        "http://MOCKHOST"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"routes\":{\"POST /ahk-eval\":{\"status\":200,\"json\":{\"ok\":true,\"stdout\":\"done\",\"stderr\":\"\",\"exitCode\":0}}}}",
+        "https_proxy": "http://127.0.0.1:9"
+      },
+      "stdin": "x\n",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "fetch may go through a proxy"
+    },
+    {
+      "name": "ahk-repl: an https URL",
+      "args": [
+        "ahk-repl",
+        "https://127.0.0.1:9"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "no TLS in the binary"
     },
     {
       "name": "yargs: serve with an unknown option",
@@ -3287,8 +5947,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: tray with an unknown option",
@@ -3299,8 +5958,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: an unknown option alone",
@@ -3310,8 +5968,42 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: two unknown options and a word",
+      "args": [
+        "--bogus",
+        "--other=1",
+        "word"
       ],
-      "handback": "yargs's own reading of the command line"
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: an unknown option in camel case",
+      "args": [
+        "lock",
+        "--some-thing",
+        "1"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: unknown short options",
+      "args": [
+        "lock",
+        "-abc"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "yargs: an unknown command",
@@ -3321,8 +6013,20 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: an empty word",
+      "args": [
+        "lock",
+        "show",
+        "x",
+        ""
       ],
-      "handback": "yargs's own reading of the command line"
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "yargs: lock with an unknown action",
@@ -3333,8 +6037,18 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: lock with an action in upper case",
+      "args": [
+        "lock",
+        "SHOW"
       ],
-      "handback": "yargs's own reading of the command line"
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "yargs: lock with an unknown option",
@@ -3346,8 +6060,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: lock --url without a value",
@@ -3358,8 +6071,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: lock --url twice",
@@ -3374,7 +6086,7 @@
       "after": [
         "cat <ROOT>/requests.log"
       ],
-      "handback": "yargs's own reading of the command line"
+      "handback": "an option given twice is an array"
     },
     {
       "name": "yargs: lock with three positionals",
@@ -3387,8 +6099,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: lock --ttl that is not a number",
@@ -3400,8 +6111,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: lock -- show",
@@ -3413,8 +6123,44 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: lock --no-url",
+      "args": [
+        "lock",
+        "--no-url"
       ],
-      "handback": "yargs's own reading of the command line"
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "--no-url is false, not text"
+    },
+    {
+      "name": "yargs: an option that chokes yargs",
+      "args": [
+        "lock",
+        "--to-string"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs throws a TypeError"
+    },
+    {
+      "name": "yargs: an option beyond ASCII",
+      "args": [
+        "lock",
+        "--ürl",
+        "x"
+      ],
+      "stdin": "",
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "camel case beyond ASCII is not imitated"
     },
     {
       "name": "yargs: ahk-repl with two URLs",
@@ -3426,21 +6172,19 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
-      "name": "yargs: ahk-repl --url",
+      "name": "yargs: ahk-repl --url, a positional by its name",
       "args": [
         "ahk-repl",
         "--url",
-        "http://127.0.0.1:9"
+        "nope"
       ],
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: upgrade --help",
@@ -3451,8 +6195,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: upgrade with an unknown option",
@@ -3463,8 +6206,7 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "yargs: upgrade with a positional",
@@ -3475,8 +6217,34 @@
       "stdin": "",
       "after": [
         "cat <ROOT>/requests.log"
+      ]
+    },
+    {
+      "name": "yargs: a usage error in German",
+      "args": [
+        "lock",
+        "frob"
       ],
-      "handback": "yargs's own reading of the command line"
+      "env": {
+        "LANG": "de_DE.UTF-8"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ],
+      "handback": "yargs speaks German"
+    },
+    {
+      "name": "yargs: a usage error, the token masked",
+      "args": [
+        "lock",
+        "fake-token-0123456789abcdef"
+      ],
+      "env": {
+        "WINRPC_TOKEN": "fake-token-0123456789abcdef"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
     },
     {
       "name": "bun env: WINRPC_URL in .env",
@@ -5439,7 +8207,7 @@
       ]
     },
     {
-      "name": "verify: lock: 423: a fraction goes back",
+      "name": "verify: lock: 423: a fraction",
       "args": [
         "lock",
         "--url",
@@ -5450,8 +8218,7 @@
       },
       "after": [
         "sort -u <ROOT>/requests.log"
-      ],
-      "handback": "JavaScript's number formatting is not ported beyond integers"
+      ]
     },
     {
       "name": "verify: lock: 423: toString deep inside goes back",
@@ -5612,7 +8379,7 @@
       ]
     },
     {
-      "name": "verify: lock: --label= goes back",
+      "name": "verify: lock: --label= before an invalid URL",
       "args": [
         "lock",
         "--label=",
@@ -5621,11 +8388,10 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
-      "name": "verify: lock: --label=-x goes back",
+      "name": "verify: lock: --label=-x before an invalid URL",
       "args": [
         "lock",
         "--label=-x",
@@ -5634,8 +8400,7 @@
       ],
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "yargs's own reading of the command line"
+      ]
     },
     {
       "name": "verify: ahk-repl: --lease= before an invalid URL",
@@ -5773,7 +8538,7 @@
       "handback": "a locale spelling not compared"
     },
     {
-      "name": "verify: help: --help with PORT=012371 goes back",
+      "name": "verify: help: --help with PORT=012371",
       "args": [
         "--help"
       ],
@@ -5782,8 +8547,7 @@
       },
       "after": [
         "cat <ROOT>/requests.log"
-      ],
-      "handback": "the default of --port comes from PORT"
+      ]
     },
     {
       "name": "verify: help: --help with HOME unset goes back",
@@ -5936,7 +8700,7 @@
         "cat <ROOT>/requests.log"
       ],
       "handback": {
-        "linux": "where bun goes for localhost on Linux depends on bun's version and on the machine's addresses"
+        "linux": "where bun goes for localhost when ::1 answers depends on its version and on the machine's addresses"
       }
     }
   ]

@@ -6,7 +6,7 @@
 //! under a hard limit of open files it does not, it reports the lines it has
 //! no socket for as failed.
 
-use std::io::{ErrorKind, Read, Write};
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -193,6 +193,8 @@ fn answers_are_printed_in_the_order_they_arrive() {
             let server = Server::start(Stand { delay: Duration::from_millis(delay), ..Stand::default() });
             let scripts = sends(lines);
             let output = run(&server.url, &[], &home, &scripts);
+            // On macOS and Windows this also overruns the stand-in's queue of
+            // connections, where the system turns them away.
             assert_eq!(server.scripts(), scripts, "sent, with {delay} ms");
             check(&output, 0, &printed(&scripts), "");
         }
@@ -267,7 +269,7 @@ fn standard_input_and_output_that_do_not_block() {
         match out.read(&mut buffer) {
             Ok(0) => break,
             Ok(n) => printed.extend_from_slice(&buffer[..n]),
-            Err(err) if err.kind() == ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(1)),
+            Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(1)),
             Err(err) => panic!("{err}"),
         }
     }

@@ -649,11 +649,20 @@ fn no_socket_left(err: &std::io::Error) -> bool {
     err.raw_os_error().is_some_and(|code| CODES.contains(&code))
 }
 
+/// Whether nothing is wrong but that there are too many at once: no socket
+/// left here, or no room in the server's queue of connections, which macOS
+/// and Windows say as if nobody listened (Linux says nothing, and the system
+/// asks again). When a request before it has ended there may be.
+fn too_many(err: &std::io::Error) -> bool {
+    no_socket_left(err) || (!cfg!(target_os = "linux") && err.kind() == std::io::ErrorKind::ConnectionRefused)
+}
+
 /// Sends the lines in their order, each on a connection of its own that is
 /// opened once the one before has been. No line is left out for want of a
-/// socket: it waits until a request before it has ended. (bun raises its
-/// limit of open files too; where the limit stays low, it reports the lines
-/// it has no socket for as failed.)
+/// socket or of room at the server (`too_many`): it waits until a request
+/// before it has ended. (bun raises its limit of open files too; where the
+/// limit stays low, it reports the lines it has no socket for as failed, and
+/// so it does with those a server has no room for.)
 ///
 /// bun opens the connections side by side, so where the server cannot be
 /// reached all the lines it has under way fail at once. `Patience` has them
@@ -709,7 +718,7 @@ impl Sender {
             let limit = self.patience.left(from, Instant::now())?;
             let begun = Instant::now();
             match TcpStream::connect_timeout(&self.address, limit) {
-                Err(err) if no_socket_left(&err) && self.under_way.another_ended(ended) => self.patience.renew(),
+                Err(err) if too_many(&err) && self.under_way.another_ended(ended) => self.patience.renew(),
                 Ok(stream) => {
                     self.patience.renew();
                     return Ok(stream);
@@ -740,7 +749,7 @@ impl Sender {
 /// How long the server is given to take a connection: `http::CONNECT` from
 /// when bun would have asked for it, which is when the line was read and
 /// there was a slot for it, or from when the lines before it last got on (a
-/// connection was made, or a socket became free).
+/// connection was made, or a request ended that it had to wait for).
 struct Patience {
     limit: Duration,
     since: Instant,
@@ -767,8 +776,9 @@ impl Patience {
         // Unless an attempt has just failed, every line gets one.
         let Some((until, kind, code)) = self.down else { return Ok(self.limit) };
         // Not a time-out, which every line has for itself: no route, no such
-        // machine, refused after several attempts of the system's. bun would
-        // have been trying this line at the same time.
+        // machine, refused after several attempts of the system's with no
+        // request under way. bun would have been trying this line at the
+        // same time.
         if kind != std::io::ErrorKind::TimedOut && from <= until {
             return Err(code.map_or_else(|| kind.into(), std::io::Error::from_raw_os_error));
         }

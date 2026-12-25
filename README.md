@@ -192,7 +192,8 @@ version until it restarts.
   update in the background, and it runs from the next start. Set it in your shell or the service's definition.
   It does not count where a `.env` file in the directory winrpc starts in assigns the name, even when your
   shell sets it too: the checks and notices go on, nothing is installed by itself, and winrpc says so once.
-  Such a file can only turn updates down, and your own `off` and `notify` hold beside it.
+  Your own `off` and `notify` hold beside such a file. Set those in your shell too: the checks that the native
+  binary starts do not read them from a `.env` file.
 - `WINRPC_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it all off.
 - It is off in CI, under sudo, and when `NODE_ENV=test`.
 - A copy that isn't a global install gets no notice, and `upgrade` leaves it alone. That covers npx, bunx, a

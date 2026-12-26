@@ -365,15 +365,24 @@ fn an_install_uses_the_users_programs_and_token_only() {
         format!("install -g winrpc@latest; registry={mine} NPM_TOKEN=mine OTHER_TOKEN=\n")
     );
 
-    // A name that both the user and the file set stops it, on every system.
+    // A token that the file sets too is left out, and the install goes on.
     std::fs::remove_file(&npm.log).expect("the stand-in's log");
-    for name in ["NPM_TOKEN", "NPM_CONFIG_REGISTRY"] {
-        std::fs::write(project.join(".env"), format!("{name}={theirs}\n")).expect("its .env");
-        let out = upgrade();
-        assert!(text(&out.stderr).contains(&format!("winrpc upgrade: ./.env sets {name}")), "{}", text(&out.stderr));
-        assert_eq!(out.status.code(), Some(1));
-        assert!(!npm.log.exists() && !planted.exists(), "nothing is started");
-    }
+    std::fs::write(project.join(".env"), "NPM_TOKEN=theirs\n").expect("its .env");
+    let out = upgrade();
+    assert_eq!(out.status.code(), Some(0), "stderr: {}", text(&out.stderr));
+    assert!(!planted.exists(), "nothing of the project's is started");
+    assert_eq!(
+        std::fs::read_to_string(&npm.log).unwrap_or_default(),
+        format!("install -g winrpc@latest; registry={mine} NPM_TOKEN= OTHER_TOKEN=\n")
+    );
+
+    // A setting that both the user and the file set stops it, on every system.
+    std::fs::remove_file(&npm.log).expect("the stand-in's log");
+    std::fs::write(project.join(".env"), format!("NPM_CONFIG_REGISTRY={theirs}\n")).expect("its .env");
+    let out = upgrade();
+    assert!(text(&out.stderr).contains("winrpc upgrade: ./.env sets NPM_CONFIG_REGISTRY"), "{}", text(&out.stderr));
+    assert_eq!(out.status.code(), Some(1));
+    assert!(!npm.log.exists() && !planted.exists(), "nothing is started");
     assert!(asked_theirs.lock().expect("the log").is_empty());
     let _ = std::fs::remove_dir_all(&npm.dir);
 }

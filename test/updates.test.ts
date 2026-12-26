@@ -223,9 +223,12 @@ describe.skipIf(process.platform === "win32")("in somebody's project", () => {
 
       writeFileSync(settings, "UNRELATED=1\n# NPM_TOKEN=theirs\n");
       expect(await upgrade()).toEqual(installed);
-      // A name that both the user and the file set stops it, on every system. One that only the file sets
+      // A token that the file sets too is left out, and the install goes on.
+      writeFileSync(settings, "NPM_TOKEN=theirs\n");
+      expect(await upgrade()).toEqual({ ...installed, ran: installed.ran.replace("NPM_TOKEN=mine", "NPM_TOKEN=") });
+      // A setting that both the user and the file set stops it, on every system. One that only the file sets
       // (the user's registry is in the other spelling) is left out on Linux, and stops it elsewhere.
-      for (const name of ["NPM_TOKEN", "NPM_CONFIG_REGISTRY", "npm_config_registry"]) {
+      for (const name of ["NPM_CONFIG_REGISTRY", "npm_config_registry"]) {
         writeFileSync(settings, `${name}=http://127.0.0.1:${theirs.port}/\n`);
         const steered = await upgrade();
         if (process.platform === "linux" && name === "npm_config_registry") {

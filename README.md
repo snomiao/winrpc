@@ -202,6 +202,8 @@ version until it restarts.
   (paths, npm, bun and pnpm settings, proxies). A project's `.env` and your tokens, `WINRPC_TOKEN`
   included, do not reach them, with one exception: when your own `~/.npmrc` takes a value from your shell,
   such as a registry token written as `${NPM_TOKEN}`, an install gets that variable, with your shell's value.
+  Where a `.env` file in the directory winrpc starts in sets that token too, the install goes on without it,
+  and says so if it fails.
 
 The directory winrpc runs in never decides where an update comes from, which program installs it or where it
 goes. Your own registry, proxy, certificate and package manager settings, from your shell or `~/.npmrc`, are
@@ -210,7 +212,7 @@ nothing is checked or installed, and `winrpc upgrade` says why and exits with 1;
 directory then. That happens:
 
 - when a `.env` file there assigns such a setting and you have set it too, or a variable your `~/.npmrc` takes
-  from the shell. On macOS and Windows one that only the file sets has the same effect; on Linux it is ignored;
+  from the shell for more than signing in, such as `registry=${MY_REGISTRY}`. On macOS and Windows one that only the file sets has the same effect; on Linux it is ignored;
 - when npm starts winrpc (`npx`, `npm run`) in a project whose `.npmrc` sets something that matters to an
   install, such as a registry. An `.npmrc` with other settings, such as `engine-strict`, stops nothing.
 

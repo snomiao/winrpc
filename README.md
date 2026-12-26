@@ -28,6 +28,7 @@ Windows desktop automation RPC server. Exposes AHK v2 script execution, PowerShe
 | `winrpc lock [--url …]` | `GET /lock`: lock state and lease |
 | `winrpc lock acquire --owner <who> [--label …] [--ttl s] [--wait s]` | Prints `{lease, expires_at}`; exits `75` if held |
 | `winrpc lock renew [lease] [--ttl s]` / `winrpc lock release [lease]` | lease from the argument or `$WINRPC_LEASE` |
+| `winrpc --version` | This copy's version, from its package.json |
 | `winrpc upgrade [--check] [--to <version>]` | Installs the latest version with the package manager that installed it (see [Updates](#updates)) |
 
 - URL from the argument / `--url`, else `$WINRPC_URL`; token from the URL username, else `$WINRPC_TOKEN`
@@ -188,14 +189,35 @@ installed it. `--check` only reports, and `--to` takes a version or a dist-tag. 
 version until it restarts.
 
 - `WINRPC_UPDATES=off|notify|auto` picks what happens. The default is `notify`. `auto` also installs the
-  update in the background, and it runs from the next start.
+  update in the background, and it runs from the next start. Set it in your shell or the service's definition.
+  It does not count where a `.env` file in the directory winrpc starts in assigns the name, even when your
+  shell sets it too: the checks and notices go on, nothing is installed by itself, and winrpc says so once.
+  Your own `off` and `notify` hold beside such a file. Set those in your shell too: the checks that the native
+  binary starts do not read them from a `.env` file.
 - `WINRPC_NO_UPDATE_NOTIFIER=1` or `NO_UPDATE_NOTIFIER=1` turns it all off.
 - It is off in CI, under sudo, and when `NODE_ENV=test`.
 - A copy that isn't a global install gets no notice, and `upgrade` leaves it alone. That covers npx, bunx, a
   project's dependency, and a checkout, such as the one `scripts/serve-loop.ps1` keeps current with git.
 - The background check and any install run in winrpc's cache directory, with only the variables they need
   (paths, npm, bun and pnpm settings, proxies). A project's `.env` and your tokens, `WINRPC_TOKEN`
-  included, never reach them.
+  included, do not reach them, with one exception: when your own `~/.npmrc` takes a value from your shell,
+  such as a registry token written as `${NPM_TOKEN}`, an install gets that variable, with your shell's value.
+  Where a `.env` file in the directory winrpc starts in sets that token too, the install goes on without it,
+  and says so if it fails.
+
+The directory winrpc runs in never decides where an update comes from, which program installs it or where it
+goes. Your own registry, proxy, certificate and package manager settings, from your shell or `~/.npmrc`, are
+used; those in a project's `.env`, `.npmrc` or `node_modules/.bin` are not. Where the two cannot be told apart,
+nothing is checked or installed, and `winrpc upgrade` says why and exits with 1; run it by itself from another
+directory then. That happens:
+
+- when a `.env` file there assigns such a setting and you have set it too, or a variable your `~/.npmrc` takes
+  from the shell for more than signing in, such as `registry=${MY_REGISTRY}`. On macOS and Windows one that only the file sets has the same effect; on Linux it is ignored;
+- when npm starts winrpc (`npx`, `npm run`) in a project whose `.npmrc` sets something that matters to an
+  install, such as a registry. An `.npmrc` with other settings, such as `engine-strict`, stops nothing.
+
+The same goes for the daily checks of `winrpc serve` and `winrpc tray`, by the `.env` files in the directory they
+were started in. The `.env.local` with `WINRPC_TOKEN` stops nothing. A `.env` file that cannot be read stops them.
 
 It follows [rustify's update standard](https://github.com/snomiao/rustify/blob/main/docs/updates.md).
 

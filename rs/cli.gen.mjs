@@ -99,8 +99,8 @@ function run(args) {
   let crashed = false;
   try {
     const never = () => { throw new Error("a handler ran"); };
-    const names = ["yargs", "hideBin", "process", "serve", "ahkRepl", "resolveClient", "postJson"];
-    const y = new Function(...names, chain)(yargs, (argv) => argv.slice(2), { argv: ["bun", "src/index.ts", ...args], env: {}, exit: never }, never, never, never, never);
+    const names = ["yargs", "hideBin", "process", "serve", "ahkRepl", "resolveClient", "postJson", "VERSION"];
+    const y = new Function(...names, chain)(yargs, (argv) => argv.slice(2), { argv: ["bun", "src/index.ts", ...args], env: {}, exit: never }, never, never, never, never, "7.8.9");
     if (!levels.has("")) snapshot("", y);
     y.parse();
   } catch (error) {

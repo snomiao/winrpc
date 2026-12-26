@@ -7,9 +7,9 @@
 # A pull request, and a run started by hand with `publish` off, stop there:
 # nothing is published and nothing is tagged. Only a run started by hand on
 # main (Actions → rust-npm-release → Run workflow, branch main) with a
-# `version` and `publish` on publishes, and only after cargo test, the parity
-# proof and the install test on every platform have passed: the six platform
-# builds as winrpc@<version>-<platform> first, then winrpc@<version> itself.
+# `version` and `publish` on publishes, and only after cargo test, bun test, the
+# parity proof and the install test on every platform have passed: the six
+# platform builds as winrpc@<version>-<platform> first, then winrpc@<version> itself.
 # `verify` then installs that from npm on every platform and runs it again.
 # With `publish` on in a run on any other branch or tag, nothing is published
 # and the run fails to say so.
@@ -74,6 +74,26 @@ jobs:
       - run: cargo test --release --locked --manifest-path rs/Cargo.toml
       - run: cargo clippy --release --locked --manifest-path rs/Cargo.toml -- -D warnings
 
+  # The tests of the TypeScript (test/), on Linux and on Windows, where the
+  # server's work is done: test/windows.test.ts starts scripts there through
+  # the real functions and through a server on 127.0.0.1, with the runner's
+  # own PowerShell and a stand-in for AutoHotkey, which it does not have.
+  bun:
+    name: bun test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun test --timeout 60000
+
   build:
     uses: snomiao/rustify/.github/workflows/rust-npm-build.yml@releases/v1
     with:
@@ -81,11 +101,9 @@ jobs:
       bins: winrpc
       version: ${{ inputs.version }}
       npm-tag: ${{ inputs.npm_tag || 'latest' }}
-      # Only --help is the check: plain `winrpc` is `winrpc serve`, which
-      # starts a server and writes a token to ./.env.local, and the client
-      # commands contact a winrpc server. (--version is no use either:
-      # installed with bun, yargs cannot find the package and prints
-      # "unknown".)
+      # Not plain `winrpc`: that is `winrpc serve`, which starts a server and
+      # writes a token to ./.env.local. The client commands contact a winrpc
+      # server.
       smoke: winrpc --help
       smoke-expect: Start the winrpc server
       # Proof that the binary behaves like the TypeScript, on Linux x64,
@@ -118,6 +136,7 @@ jobs:
       # the machine.
       smoke-extra: |
         [native] winrpc --help => Start the winrpc server
+        [native] winrpc --version => . !> unknown
         [native] winrpc serve --help => --host
         [native] winrpc ahk-repl --help => Pipe stdin lines to a target winrpc server
         [native] winrpc lock --help => UI lock / lease
@@ -132,6 +151,9 @@ jobs:
         [1] [native] winrpc lock frob => Argument: action, Given: "frob"
         [native] winrpc lock show help => winrpc lock [action] [lease]
         [native] winrpc upgrade --help => winrpc upgrade
+      # Without the platform's binary the JavaScript answers, with the released
+      # version (what a line without `=>` has to print).
+      smoke-no-binary: winrpc --version
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): the binary answers these itself. What it hands
       # back to src/index.ts, which is TypeScript and runs on bun only, says so.
@@ -143,16 +165,16 @@ jobs:
         [127] [handback] winrpc lock --url http://127.0.0.1:9 => winrpc needs bun for lock: https://bun.sh
 
   # Only in a run started by hand on main with `publish` on, and only once
-  # cargo test and the whole build (every platform's binary, the parity proof,
-  # the pack and the install test everywhere) have passed. It publishes the
+  # cargo test, bun test and the whole build (every platform's binary, the
+  # parity proof, the pack and the install test everywhere) have passed. It publishes the
   # packages the build packed in this run: the platform builds first, winrpc
   # last. npm's trusted publisher can be limited to a GitHub environment but
   # not to a branch, so the branch is checked here.
   publish:
-    needs: [unit, build]
+    needs: [unit, bun, build]
     if: inputs.publish == true && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write # npm trusted publishing and provenance, no stored token
@@ -193,6 +215,7 @@ jobs:
       smoke-expect: Start the winrpc server
       smoke-extra: |
         [native] winrpc --help => Start the winrpc server
+        [native] winrpc --version => . !> unknown
         [native] winrpc serve --help => --host
         [native] winrpc ahk-repl --help => Pipe stdin lines to a target winrpc server
         [native] winrpc lock --help => UI lock / lease
@@ -207,6 +230,9 @@ jobs:
         [1] [native] winrpc lock frob => Argument: action, Given: "frob"
         [native] winrpc lock show help => winrpc lock [action] [lease]
         [native] winrpc upgrade --help => winrpc upgrade
+      # Without the platform's binary the JavaScript answers, with the released
+      # version (what a line without `=>` has to print).
+      smoke-no-binary: winrpc --version
       # On a machine with node and no bun (the launcher starts with
       # `#!/usr/bin/env node`): the binary answers these itself. What it hands
       # back to src/index.ts, which is TypeScript and runs on bun only, says so.

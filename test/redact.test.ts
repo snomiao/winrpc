@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "fs";
+import { existsSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join, resolve } from "path";
 import { knownSecrets, mask, redactSecrets, redactUrl } from "../src/redact";
+import { removeDir } from "./remove-dir";
 
 // A fake token: never a real one.
 const TOKEN = "f00dfeedcafe0123456789abcdef0123456789abcdef0123456789abcdef0123";
@@ -40,7 +41,7 @@ describe("CLI output never shows the token", () => {
     return p.stdout.toString() + p.stderr.toString();
   };
 
-  test("--help of every client command, an invalid --url, and an unreachable server", () => {
+  test("--help of every client command, an invalid --url, and an unreachable server", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "winrpc-redact-"));
     try {
       const outputs = [
@@ -59,7 +60,7 @@ describe("CLI output never shows the token", () => {
       // a client command does not create a token file in its working directory
       expect(existsSync(join(cwd, ".env.local"))).toBe(false);
     } finally {
-      rmSync(cwd, { recursive: true, force: true });
+      await removeDir(cwd);
     }
   }, 120_000); // starts `bun` 8 times
 });

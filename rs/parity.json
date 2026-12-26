@@ -1201,6 +1201,18 @@
       ]
     },
     {
+      "name": "help: --version of a global install",
+      "args": [
+        "--version"
+      ],
+      "env": {
+        "WINRPC_PARITY_MOCK": "{\"global\":true}"
+      },
+      "after": [
+        "cat <ROOT>/requests.log"
+      ]
+    },
+    {
       "name": "help: --version, a token that is the version",
       "args": [
         "--version"

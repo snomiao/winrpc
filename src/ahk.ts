@@ -18,6 +18,7 @@ import { existsSync, readFileSync, statSync } from "fs";
 import { join } from "path";
 import { mkdirSync, writeFileSync, unlinkSync } from "fs";
 
+import { markEnv } from "../updates.mjs";
 import { redactSecrets } from "./redact";
 const IS_WIN = process.platform === "win32";
 const AHK_EXE = process.env.AHK_EXE ?? "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey64.exe";
@@ -139,7 +140,8 @@ export async function runAhk(
   // /ErrorStdOut sends compile errors to stderr instead of a GUI dialog.
   // /CP65001 is only valid for AHK v1; AHK v2 shows a modal error dialog for it.
   const args = [AHK_EXE, "/ErrorStdOut", scriptPath];
-  const proc = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" });
+  // markEnv: see ./powershell.
+  const proc = Bun.spawn(args, { env: markEnv(), stdout: "pipe", stderr: "pipe" });
   const timer = setTimeout(() => proc.kill(), timeout);
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
